@@ -50,7 +50,7 @@ It supports the full mentorship lifecycle:
 | Frontend | React, Ant Design, Redux Toolkit, i18next, Socket.IO client         |
 | Backend  | Flask, MongoEngine (MongoDB), Flask-SocketIO + eventlet, Firebase   |
 | Tooling  | pnpm workspace (monorepo), uv (Python), Prettier, Black             |
-| Hosting  | Heroku                                                              |
+| Hosting  | Railway                                                             |
 
 The repository is a **pnpm monorepo** containing the React `frontend` and the Flask
 `backend`. The backend is managed as a [uv](https://docs.astral.sh/uv/) project, and

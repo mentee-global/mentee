@@ -126,6 +126,8 @@ to generate `frontend/artifacts`, which Flask serves, and installs backend
 dependencies from `backend/pyproject.toml` and `backend/uv.lock` with
 `uv sync --frozen --no-dev`.
 
+`backend/Dockerfile` is not the Railway image. It installs from `requirements.txt`.
+
 | Railway service | Start command |
 | --- | --- |
 | `web`, `web-prod` | `uv run --no-dev python scripts/railway_entrypoint.py web` |

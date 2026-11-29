@@ -1,8 +1,37 @@
 # Railway environments for MENTEE
 
-This setup prepares a Railway preview of MENTEE with an isolated copy of the
-development database. It does not change Heroku, Atlas, or production DNS.
-Keep SendGrid as the email provider throughout the infrastructure migration.
+## Current deployment
+
+Railway serves the public application. This repository no longer deploys
+applications to Heroku.
+
+| Branch | Environment | Services | URL |
+| --- | --- | --- | --- |
+| `main` | `production` | `web-prod`, `worker-prod`, `clock-prod` | https://app.menteeglobal.org |
+| `dev` | `development` | `web`, `worker` | https://dev.menteeglobal.org |
+
+Railway uses its Dockerfile builder with the repository-root
+`Dockerfile.railway`. The Railway Validation workflow (`railway-check.yml`)
+builds the same Dockerfile. The `Procfile` is unused on Railway, and
+`backend/Dockerfile` builds a separate image.
+
+The web services use the Dockerfile's default command,
+`uv run --no-dev python scripts/railway_entrypoint.py web`. The worker services
+use the command in [worker.json](worker.json),
+`uv run --no-dev python scripts/railway_entrypoint.py worker`. The production clock
+uses `uv run --no-dev python scripts/emails.py` from [clock.json](clock.json).
+
+See the [Railway CI guide](CI.md) and the
+[root README's Deployment section](../../README.md#deployment) for current
+deployment details. The [cutover notes](CUTOVER.md) record the November 15, 2026
+production cutover.
+
+## Historical preview and rehearsal notes
+
+The following notes describe the Railway preview and rehearsal setup from
+before the 15 November 2026 production cutover. They are kept as historical
+record. They do not describe the current deployment; see Current deployment
+above, [CI.md](CI.md), and [CUTOVER.md](CUTOVER.md).
 
 ## Preview resources
 
@@ -11,12 +40,12 @@ The `MENTEE` project in the Mentee workspace has separate `development` and
 worker, private MongoDB service, and `mentee-dev-files` storage bucket.
 `production` has a separate MongoDB service, a rehearsal copy of the Atlas
 production database, the `mentee-prod-files` bucket, and a deployed web service.
-Heroku still serves the public domain and Atlas remains the live database.
+At that time, Heroku still served the public domain and Atlas remained the live database.
 On 2026-11-08, the `mentee` database
 from the development Atlas M0 cluster was copied to `mentee_preview` in Railway.
 The source and destination matched at 38 collections, 5,335 documents and 56
 indexes. The Railway web service uses a database user limited to read and write
-access on `mentee_preview`. Heroku development continues to use Atlas, so writes
+access on `mentee_preview`. Heroku development continued to use Atlas, so writes
 made to either database after the copy are independent. The Atlas source has not
 been changed or deleted. The production rehearsal copy is described below.
 
@@ -96,7 +125,7 @@ temporary file for Firebase and Google Cloud's default authentication. The image
 environment files and service-account files from its build context.
 
 The frontend uses the configured Firebase project and its current origin for
-HTTP requests, links and Socket.IO. Heroku keeps its existing URL and Firebase
+HTTP requests, links and Socket.IO. Heroku kept its existing URL and Firebase
 defaults when the new frontend variables are absent.
 
 ## Local verification
@@ -141,7 +170,7 @@ production rollout needs its own configuration, migration plan and cutover.
 ## Production preparation
 
 The initial production database copy on 2026-11-08 contained 41 collections,
-16,330 documents, and 127 indexes. It is a rehearsal snapshot: Heroku continues
+16,330 documents, and 127 indexes. It was a rehearsal snapshot: Heroku continued
 to write to Atlas. Before changing DNS, repeat the copy during a write freeze
 and verify the counts and application flows again. The Railway database uses a
 separate `mentee_app` user with access to the `mentee` database.
@@ -155,7 +184,7 @@ The production web uses `RAILWAY_PREVIEW=false`, the official Railway MongoDB
 template at `mongodb-x6fv.railway.internal`, and the `mentee-prod-files` bucket.
 The earlier manually created `mongodb-prod` service was removed after the
 official template copy was verified. Its volume is queued for deletion by
-Railway. Atlas remains the live production source until cutover.
+Railway. Atlas remained the live production source until cutover.
 At runtime Railway exposes that bucket as `mentee-prod-files-wciuvo4`; the
 entrypoint checks the exact name and Firebase project `mentee-d0304`.
 The `worker-prod` service uses the same production MongoDB and code as the web

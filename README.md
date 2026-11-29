@@ -111,19 +111,29 @@ Run from the repository root:
 ├── backend/              # Flask API (uv project)
 ├── package.json          # workspace root (orchestration scripts)
 ├── pnpm-workspace.yaml   # pnpm workspace definition
-└── Procfile              # Heroku process definitions
+└── Procfile              # Legacy Heroku process definitions (unused on Railway)
 ```
 
 ## Deployment
 
-The app is deployed on **Heroku** with two buildpacks, in order:
+Railway deploys `main` to [production](https://app.menteeglobal.org) and `dev`
+to [development](https://dev.menteeglobal.org). Railway's Wait for CI setting
+holds each deployment until the GitHub Code Format Check and Railway Validation
+workflows pass.
 
-1. `heroku/nodejs`: installs pnpm, runs `heroku-postbuild`, and builds the frontend into `frontend/artifacts`.
-2. `heroku/python`: installs the backend from the root `requirements.txt`; Flask then serves the built frontend.
+Railway builds the image from `Dockerfile.railway`. The build runs `pnpm build`
+to generate `frontend/artifacts`, which Flask serves, and installs backend
+dependencies from `backend/pyproject.toml` and `backend/uv.lock` with
+`uv sync --frozen --no-dev`.
 
-The root `requirements.txt` is generated from `backend/uv.lock` via
-`pnpm export:requirements`. Regenerate and commit it whenever backend dependencies
-change so the deployed package set stays in sync.
+| Railway service | Start command |
+| --- | --- |
+| `web`, `web-prod` | `uv run --no-dev python scripts/railway_entrypoint.py web` |
+| `worker`, `worker-prod` | `uv run --no-dev python scripts/railway_entrypoint.py worker` |
+| `clock-prod` | `uv run --no-dev python scripts/emails.py` |
+
+See the [Railway CI guide](deploy/railway/CI.md) for branch, environment, and
+deployment details.
 
 ## License
 

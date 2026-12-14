@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { BrowserRouter as Router } from "react-router-dom";
+import React, { useEffect, useLayoutEffect, useState } from "react";
+import { BrowserRouter as Router, useLocation } from "react-router-dom";
 import { Layout, ConfigProvider, Result } from "antd";
 import { useTranslation } from "react-i18next";
 import { getAntdLocale } from "utils/translations";
@@ -71,41 +71,38 @@ import MeetingPanel from "components/MeetingPanel";
 
 const { Content } = Layout;
 
+function ObserveShellLocation({ onChange }) {
+  const location = useLocation();
+  useLayoutEffect(() => onChange(location), [location, onChange]);
+  return null;
+}
+
 function App() {
   const [startPathTime, setStartPathTime] = useState(new Date().getTime());
 
   const { t, i18n } = useTranslation();
   const [antdLocale, setAntdLocale] = useState(getAntdLocale(i18n.language));
-  const { user } = useSelector((state) => state.user);
-  const path = window.location.href;
-  const pathname = window.location.pathname;
-  const [role, setRole] = useState(getRole());
+  // Profile updates can change the selected role before the next navigation.
+  useSelector((state) => state.user.user);
+  const [location, setLocation] = useState(() => window.location);
+  const { pathname, search, hash } = location;
+  const path = window.location.origin + pathname + search + hash;
+  const role = getRole();
   const [allHubData, setAllHubData] = useState({});
   const [n50Flag, setN50flag] = useState(false);
-  // TODO: Remove this when we have a proper solution for this
-  // some kind of cached method of updating on login status change
-  // useEffect(() => {
-  //   setRole(getRole());
-  // }, [user]);
 
   useEffect(() => {
     const getData = async () => {
       let data = await fetchAccounts(ACCOUNT_TYPE.HUB);
       if (data) {
-        var temp = {};
-        data.map((item) => {
-          temp["/" + item.url] = item;
-          return true;
-        });
-        setAllHubData(temp);
+        const hubs = data.filter((item) => item?.url);
+        setAllHubData(
+          Object.fromEntries(hubs.map((item) => ["/" + item.url, item]))
+        );
       }
     };
     getData();
   }, []);
-
-  useEffect(() => {
-    setRole(getRole());
-  }, [user]);
 
   useEffect(() => {
     setStartPathTime(new Date().getTime());
@@ -143,7 +140,7 @@ function App() {
   }, [i18n.language]);
 
   const cur_time = new Date().getTime();
-  const hasOAuthNext = Boolean(consumeNextParam());
+  const hasOAuthNext = Boolean(consumeNextParam(search));
   const isOAuthPath = pathname.startsWith("/oauth/");
   const showPublicContent = role == null || isOAuthPath || hasOAuthNext;
   const showPrivateShell = role != null && !isOAuthPath && !hasOAuthNext;
@@ -161,6 +158,7 @@ function App() {
         }}
       >
         <Router>
+          <ObserveShellLocation onChange={setLocation} />
           <SocketComponent />
           <Initiator />
           <Layout hasSider style={{ position: "relative", height: "100%" }}>
@@ -210,10 +208,10 @@ function App() {
                 <PublicRoute path="/admin" exact>
                   <AdminLogin />
                 </PublicRoute>
-                <PublicRoute path="/support">
+                <PublicRoute path="/support" exact>
                   <SupportLogin role={ACCOUNT_TYPE.SUPPORT} />
                 </PublicRoute>
-                <PublicRoute path="/moderator">
+                <PublicRoute path="/moderator" exact>
                   <SupportLogin role={ACCOUNT_TYPE.MODERATOR} />
                 </PublicRoute>
                 <PublicRoute path="/apply">

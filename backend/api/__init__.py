@@ -232,6 +232,10 @@ def create_app():
         app.logger.exception("Unhandled exception")
         return all_exception_handler(e)
 
+    @app.get("/sitemap.xml")
+    def sitemap():
+        return "", 404
+
     @app.route("/", defaults={"path": ""})
     @app.route("/<path:path>")
     def catch_all(path):

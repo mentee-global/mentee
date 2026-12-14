@@ -24,14 +24,14 @@ function MessagesSidebar(props) {
         user.pair_partner.assign_mentees.length > 0
       ) {
         asArray(user.pair_partner.assign_mentees).map((item) => {
-          var record = latestConvos.find((x) => x.otherId === item.id);
+          var record = latestConvos.find((x) => x.otherId === item?.id);
           if (record !== undefined && record !== null) {
             side_data.push(record);
           }
           return false;
         });
         asArray(user.pair_partner.assign_mentors).map((item) => {
-          var record = latestConvos.find((x) => x.otherId === item.id);
+          var record = latestConvos.find((x) => x.otherId === item?.id);
           if (record !== undefined && record !== null) {
             side_data.push(record);
           }
@@ -50,13 +50,13 @@ function MessagesSidebar(props) {
       restrictedPartners.map((partner_item) => {
         if (partner_item.assign_mentors) {
           asArray(partner_item.assign_mentors).map((assign_item) => {
-            restricted_user_ids.push(assign_item.id);
+            restricted_user_ids.push(assign_item?.id);
             return false;
           });
         }
         if (partner_item.assign_mentees) {
           asArray(partner_item.assign_mentees).map((assign_item) => {
-            restricted_user_ids.push(assign_item.id);
+            restricted_user_ids.push(assign_item?.id);
             return false;
           });
         }

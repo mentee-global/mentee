@@ -139,10 +139,9 @@ export const fetchAccounts = (
     (response) => {
       const account_data = response?.data?.result?.accounts;
       if (!Array.isArray(account_data)) return [];
-      account_data.forEach((account_item) => {
-        account_item.role = type;
-      });
-      return account_data;
+      return account_data
+        .filter((account) => account && typeof account === "object")
+        .map((account) => ({ ...account, role: type }));
     },
     (err) => {
       console.error(err);
@@ -253,14 +252,17 @@ export const createApplication = (application) => {
 
 const _hasValidEmailAndRole = (email, role) =>
   typeof email === "string" &&
-  email.length > 0 &&
-  Number.isFinite(Number(role));
+  !["", "null", "undefined"].includes(email.trim().toLowerCase()) &&
+  (typeof role === "number" || typeof role === "string") &&
+  /^\d+$/.test(String(role).trim());
 
 export const getApplicationStatus = async (email, role) => {
   if (!_hasValidEmailAndRole(email, role)) {
     return { ok: false, state: null };
   }
-  const requestExtension = `/application/status/${email}/${role}`;
+  const requestExtension = `/application/status/${encodeURIComponent(
+    email.trim()
+  )}/${Number(role)}`;
   try {
     const res = await instance.get(requestExtension);
     return {
@@ -277,7 +279,9 @@ export const checkProfileExists = async (email, role) => {
   if (!_hasValidEmailAndRole(email, role)) {
     return { profileExists: false, rightRole: undefined };
   }
-  const requestExtension = `/application/profile/exists/${email}/${role}`;
+  const requestExtension = `/application/profile/exists/${encodeURIComponent(
+    email.trim()
+  )}/${Number(role)}`;
   const res = await instance.get(requestExtension);
   let profileExists = res.data?.result?.profileExists;
   let rightRole = res.data?.result?.rightRole;
@@ -311,7 +315,9 @@ export const checkStatusByEmail = async (email, role) => {
   if (!_hasValidEmailAndRole(email, role)) {
     return { inFirebase: false, profileExists: false, isVerified: false };
   }
-  const requestExtension = `/application/email/status/${email}/${role}`;
+  const requestExtension = `/application/email/status/${encodeURIComponent(
+    email.trim()
+  )}/${Number(role)}`;
   const res = await instance.get(requestExtension);
   let inFirebase = res.data?.result?.inFirebase;
   let profileExists = res.data?.result?.profileExists;
@@ -321,9 +327,8 @@ export const checkStatusByEmail = async (email, role) => {
 export const getSignedData = async (role) => {
   const requestExtension = `/training/getSignedDoc/${role}`;
   const res = await authGet(requestExtension, {}).catch(console.error);
-
-  const data = res.data.result.signed;
-  return data;
+  const data = res?.data?.result?.signed;
+  return Array.isArray(data) ? data : undefined;
 };
 export const getSignedDocfile = async (id, role) => {
   const requestExtension = `/training/getSignedDocfile/${id}/${role}`;
@@ -415,11 +420,10 @@ export const getTrainings = async (
     if (!Array.isArray(trains)) {
       return { ok: true, trainings: [] };
     }
-    for (let train of trains) {
-      const oid = train._id["$oid"];
-      if (!seenOids.has(oid)) {
-        train.id = oid;
-        newTrain.push(train);
+    for (const train of trains) {
+      const oid = train?._id?.$oid ?? train?._id;
+      if (typeof oid === "string" && !seenOids.has(oid)) {
+        newTrain.push({ ...train, id: oid });
         seenOids.add(oid);
       }
     }
@@ -1339,12 +1343,12 @@ export const getLatestMessages = (user_id) => {
   return authGet(requestExtension).then(
     (response) => ({
       data: Array.isArray(response?.data?.result?.data)
-        ? response.data.result.data
+        ? response.data.result.data.filter((entry) => entry?.otherId)
         : [],
     }),
     (err) => {
       console.error(err);
-      return { data: [] };
+      return { data: [], error: true };
     }
   );
 };
@@ -1411,20 +1415,12 @@ export const getMessageData = (sender_id, recipient_id) => {
   if (typeof recipient_id !== "string" || !sender_id)
     return Promise.resolve([]);
   const requestExtension = `/messages/direct/?recipient_id=${recipient_id}&sender_id=${sender_id}`;
-  return authGet(requestExtension).then(
-    (response) => {
-      const result = response?.data?.result;
-      const msgs = Array.isArray(result?.Messages) ? result.Messages : [];
-      const held = Array.isArray(result?.HeldMessages)
-        ? result.HeldMessages
-        : [];
-      return mergeHeldMessages(msgs, held);
-    },
-    (err) => {
-      console.error(err);
-      return [];
-    }
-  );
+  return authGet(requestExtension).then((response) => {
+    const result = response?.data?.result;
+    const msgs = Array.isArray(result?.Messages) ? result.Messages : [];
+    const held = Array.isArray(result?.HeldMessages) ? result.HeldMessages : [];
+    return mergeHeldMessages(msgs, held);
+  });
 };
 
 // Paginated thread fetch: returns the newest `limit` messages (oldest->newest),

@@ -6,14 +6,15 @@ import i18n from "./i18n";
 const instance = axios.create({
   baseURL: AUTH_URL,
   withCredentials: true,
+  timeout: 30000,
 });
 
 export const isSafeOAuthNext = (next) =>
   typeof next === "string" && next.startsWith("/oauth/");
 
-export const consumeNextParam = () => {
+export const consumeNextParam = (search = window.location.search) => {
   try {
-    const next = new URLSearchParams(window.location.search).get("next");
+    const next = new URLSearchParams(search).get("next");
     return isSafeOAuthNext(next) ? next : null;
   } catch (_) {
     return null;
@@ -42,9 +43,8 @@ const post = (url, data, params) =>
       return err?.response;
     });
 
-const getIdToken = (forceRefresh) => getCurrentUser().getIdToken(forceRefresh);
-export const getIdTokenResult = (forceRefresh) =>
-  getCurrentUser().getIdTokenResult(forceRefresh);
+const getIdTokenResult = async (forceRefresh) =>
+  getCurrentUser()?.getIdTokenResult(forceRefresh);
 
 // Role is where you put "admin" or "mentor"- right now we only support mentor
 export const register = async (email, password, role) =>
@@ -88,28 +88,41 @@ export const sendPasswordResetEmail = (email) => {
   return post("/forgotPassword", { email, preferred_language: i18n.language });
 };
 
-export const login = async (email, password, role, path = undefined) =>
-  await post("/login", {
-    email: email && email.trim().toLowerCase(),
-    password: password && password.trim(),
-    role: String(role) && String(role).trim(),
-    path: path,
-  }).then(async (data) => {
-    if (data && data.success && data.result.token) {
-      localStorage.setItem("role", role);
-      if (path && role === ACCOUNT_TYPE.HUB) {
-        localStorage.setItem("login_path", path);
-      }
-      await fireauth
-        .auth()
-        .signInWithCustomToken(data.result.token)
-        .catch((error) => {
-          console.error(error);
-        });
-    }
+export const login = async (email, password, role, path = undefined) => {
+  let data;
+  try {
+    const response = await instance.post("/login", {
+      email: email && email.trim().toLowerCase(),
+      password: password && password.trim(),
+      role: String(role) && String(role).trim(),
+      path,
+    });
+    data = response.data;
+  } catch (error) {
+    if (error.response?.status < 500) return error.response;
+    throw error;
+  }
 
-    return data;
-  });
+  if (data?.success && data.result?.token) {
+    // Firebase auth observers can read the role during sign-in.
+    const previousRole = localStorage.getItem("role");
+    const previousPath = localStorage.getItem("login_path");
+    localStorage.setItem("role", role);
+    if (path && role === ACCOUNT_TYPE.HUB) {
+      localStorage.setItem("login_path", path);
+    }
+    try {
+      await fireauth.auth().signInWithCustomToken(data.result.token);
+    } catch (error) {
+      if (previousRole === null) localStorage.removeItem("role");
+      else localStorage.setItem("role", previousRole);
+      if (previousPath === null) localStorage.removeItem("login_path");
+      else localStorage.setItem("login_path", previousPath);
+      throw error;
+    }
+  }
+  return data;
+};
 
 export const logout = async () => {
   localStorage.removeItem("role");
@@ -137,19 +150,18 @@ export const logout = async () => {
 
 export const refreshToken = async () => {
   // need initial token from registration
-  if (isLoggedIn()) {
-    return await getCurrentUser()
-      .getIdToken(true)
-      .then(async (idToken) => {
-        const token = await post("/refreshToken", {
-          token: idToken,
-          role: getRole(),
-        }).then((data) => data && data.result.token);
+  const user = getCurrentUser();
+  if (user) {
+    return await user.getIdToken(true).then(async (idToken) => {
+      const token = await post("/refreshToken", {
+        token: idToken,
+        role: getRole(),
+      }).then((data) => data && data.result.token);
 
-        await fireauth.auth().signInWithCustomToken(token);
+      await fireauth.auth().signInWithCustomToken(token);
 
-        return token;
-      });
+      return token;
+    });
   }
 };
 
@@ -161,7 +173,7 @@ export const isUserAdmin = async () => {
   if (isLoggedIn()) {
     return await getIdTokenResult().then(
       (idTokenResult) =>
-        parseInt(idTokenResult.claims.role) === ACCOUNT_TYPE.ADMIN
+        parseInt(idTokenResult?.claims.role) === ACCOUNT_TYPE.ADMIN
     );
   } else return false;
 };
@@ -170,7 +182,7 @@ export const isUserMentor = async () => {
   if (isLoggedIn()) {
     return await getIdTokenResult().then(
       (idTokenResult) =>
-        parseInt(idTokenResult.claims.role) === ACCOUNT_TYPE.MENTOR
+        parseInt(idTokenResult?.claims.role) === ACCOUNT_TYPE.MENTOR
     );
   } else return false;
 };
@@ -179,7 +191,7 @@ export const isUserMentee = async () => {
   if (isLoggedIn()) {
     return await getIdTokenResult().then(
       (idTokenResult) =>
-        parseInt(idTokenResult.claims.role) === ACCOUNT_TYPE.MENTEE
+        parseInt(idTokenResult?.claims.role) === ACCOUNT_TYPE.MENTEE
     );
   } else return false;
 };
@@ -187,7 +199,7 @@ export const isUserPartner = async () => {
   if (isLoggedIn()) {
     return await getIdTokenResult().then(
       (idTokenResult) =>
-        parseInt(idTokenResult.claims.role) === ACCOUNT_TYPE.PARTNER
+        parseInt(idTokenResult?.claims.role) === ACCOUNT_TYPE.PARTNER
     );
   } else return false;
 };
@@ -211,7 +223,7 @@ export const isLoggedIn = () => {
 export const isUserVerified = async () => {
   if (isLoggedIn()) {
     return await getIdTokenResult().then((idTokenResult) => {
-      return idTokenResult.claims.email_verified;
+      return idTokenResult?.claims.email_verified;
     });
   }
 };
@@ -219,7 +231,7 @@ export const isUserVerified = async () => {
 export const getUserEmail = () => {
   if (isLoggedIn()) {
     return getIdTokenResult().then((idTokenResult) => {
-      return idTokenResult.claims.email;
+      return idTokenResult?.claims.email;
     });
   }
 };
@@ -241,18 +253,14 @@ const waitForAuthReady = () =>
 
 export const getUserIdToken = async () => {
   await waitForAuthReady();
-  if (isLoggedIn()) {
-    return await getIdToken().then((idToken) => {
-      return idToken;
-    });
-  } else {
-    return null;
-  }
+  const user = getCurrentUser();
+  return user ? user.getIdToken() : null;
 };
 
 export const getRegistrationStage = async () => {
   if (isLoggedIn()) {
     return await getIdTokenResult().then((idTokenResult) => {
+      if (!idTokenResult) return REGISTRATION_STAGE.START;
       const claims = idTokenResult.claims;
 
       if (!claims.email_verified) return REGISTRATION_STAGE.VERIFY_EMAIL;

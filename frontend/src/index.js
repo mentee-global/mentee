@@ -75,7 +75,11 @@ window.onerror = (message, source, lineno, colno, error) => {
   try {
     reportClientError({
       message: resolvedMessage,
-      stack: (error && error.stack) || `${source}:${lineno}:${colno}`,
+      stack:
+        (error && error.stack) ||
+        (source ? `${source}:${lineno}:${colno}` : ""),
+      source,
+      error,
       endpoint: window.location.pathname,
     });
   } catch (_) {}
@@ -94,6 +98,7 @@ window.addEventListener("unhandledrejection", (event) => {
     reportClientError({
       message,
       stack: (reason && reason.stack) || "",
+      error: reason,
       endpoint: window.location.pathname,
     });
   } catch (_) {}

@@ -66,22 +66,27 @@ function Apply({ history, location }) {
         pathname: stateItems[currentState].redirect,
         state: { email, role, ignoreHomeLayout: true, applicationData },
       });
+      return;
     }
 
     setLoading(true);
     email = email.toLowerCase();
-    const { inFirebase, profileExists, isVerified } = await checkStatusByEmail(
-      email,
-      role
-    ).catch((err) => {
+    let status;
+    try {
+      status = await checkStatusByEmail(email, role);
+    } catch (_) {
       setLoading(false);
       messageApi.error({
-        content: `${err}`,
+        content: t("apply.errorConnection", {
+          defaultValue: "Could not connect. Please try again.",
+        }),
         duration: 0,
         key: "error_msg",
         onClick: () => messageApi.destroy("error_msg"),
       });
-    });
+      return;
+    }
+    const { inFirebase, profileExists, isVerified } = status;
 
     if (inFirebase && profileExists) {
       // Redirect to login page

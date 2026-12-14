@@ -1,6 +1,5 @@
 import firebase from "firebase/app";
 import "firebase/auth";
-import "firebase/analytics";
 
 const defaultConfig = {
   apiKey: process.env.REACT_APP_FIREBASE_API_KEY,
@@ -18,6 +17,23 @@ const firebaseConfig = process.env.REACT_APP_FIREBASE_CONFIG
 
 const fireauth = firebase.initializeApp(firebaseConfig);
 
-firebase.analytics();
+// Analytics is optional and should never delay Firebase Auth.
+const startAnalytics = async () => {
+  try {
+    if (navigator.onLine !== false) {
+      await import("firebase/analytics");
+      if (!(await firebase.analytics.isSupported())) return;
+      if (navigator.onLine !== false) {
+        firebase.analytics();
+        return;
+      }
+    }
+    window.addEventListener("online", startAnalytics, { once: true });
+  } catch (error) {
+    console.warn("Unable to initialize Firebase Analytics", error);
+  }
+};
+
+void startAnalytics();
 
 export default fireauth;

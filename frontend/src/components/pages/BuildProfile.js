@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { css } from "@emotion/css";
-import { Result, Space, Typography, message } from "antd";
+import { Alert, Button, Result, Space, Typography, message } from "antd";
 import { Link, withRouter, useParams } from "react-router-dom";
 import { ArrowLeftOutlined } from "@ant-design/icons";
 import { useTranslation } from "react-i18next";
@@ -26,6 +26,8 @@ function BuildProfile({ location, history, hub_user }) {
   const [isVerified, setIsVerified] = useState(false);
   const [userState, setUserState] = useState("");
   const [applicationData, setApplicationData] = useState(null);
+  const [status, setStatus] = useState(hub_user ? "ready" : "loading");
+  const [statusRetry, setStatusRetry] = useState(0);
 
   const query = useQuery();
   // Present only on the hub invite route (/{hubUrl}/invite/:inviteKey); the
@@ -36,41 +38,57 @@ function BuildProfile({ location, history, hub_user }) {
     role = ACCOUNT_TYPE.PARTNER;
   }
   const email = location.state?.email || query.get("email");
-  if (!hub_user) {
-    if (!role || !email) history.push("/");
-  }
   var n50_flag = false;
   if (location && location.pathname.includes("n50")) {
     n50_flag = true;
   }
 
   useEffect(() => {
+    if (hub_user && !email) {
+      setStatus("ready");
+      return;
+    }
+    if (!role || !email) {
+      history.replace("/");
+      return;
+    }
+
+    let active = true;
+    setStatus("loading");
     async function getUserData() {
-      const { inFirebase, isVerified, profileExists } =
-        await checkStatusByEmail(email, role);
-      if (profileExists) {
-        history.push({
-          pathname: "/login",
-          state: { email, role },
-        });
-      }
-      setInFirebase(inFirebase);
-      setIsVerified(isVerified);
-      if (!inFirebase) {
-        const res = await getApplicationStatus(email, role);
-        if (res?.ok) {
-          setUserState(res.state);
-          setApplicationData(res.application_data);
+      try {
+        const result = await checkStatusByEmail(email, role);
+        if (!active) return;
+        if (result.profileExists) {
+          history.replace({ pathname: "/login", state: { email, role } });
+          return;
         }
+        setInFirebase(result.inFirebase);
+        setIsVerified(result.isVerified);
+        if (!result.inFirebase) {
+          const application = await getApplicationStatus(email, role);
+          if (!active) return;
+          if (!application?.ok && role !== ACCOUNT_TYPE.PARTNER) {
+            setStatus("error");
+            return;
+          }
+          setUserState(application?.state);
+          setApplicationData(application?.application_data);
+        }
+        setStatus("ready");
+      } catch (_) {
+        if (active) setStatus("error");
       }
     }
 
     getUserData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    return () => {
+      active = false;
+    };
+  }, [email, history, hub_user, role, statusRetry]);
 
-  const onSubmit = async (profileData, image, changedImage) => {
-    setLoading(true);
+  const onSubmit = async (profileData) => {
+    if (status !== "ready" || loading) return;
     if (!inFirebase && role !== ACCOUNT_TYPE.PARTNER) {
       if (userState !== NEW_APPLICATION_STATUS.BUILDPROFILE && !isVerified) {
         messageApi.error({
@@ -83,6 +101,7 @@ function BuildProfile({ location, history, hub_user }) {
       }
     }
 
+    setLoading(true);
     const res = await createAccountProfile(profileData, role, inFirebase);
     const accountId = res?.data?.result?.mentorId;
 
@@ -148,7 +167,7 @@ function BuildProfile({ location, history, hub_user }) {
             newProfile
             onSubmit={onSubmit}
             applicationData={applicationData}
-            loading={loading}
+            loading={loading || status === "loading"}
             n50_flag={n50_flag}
           />
         );
@@ -159,7 +178,7 @@ function BuildProfile({ location, history, hub_user }) {
             newProfile
             onSubmit={onSubmit}
             applicationData={applicationData}
-            loading={loading}
+            loading={loading || status === "loading"}
             n50_flag={n50_flag}
           />
         );
@@ -170,7 +189,7 @@ function BuildProfile({ location, history, hub_user }) {
             email={email}
             newProfile
             onSubmit={onSubmit}
-            loading={loading}
+            loading={loading || status === "loading"}
             hub_user={hub_user}
             invite_key={inviteKey}
           />
@@ -274,6 +293,18 @@ function BuildProfile({ location, history, hub_user }) {
         >
           {t("commonProfile.welcome")}
         </Typography.Title>
+        {status === "error" && (
+          <Alert
+            type="warning"
+            showIcon
+            message={t("apply.errorConnection")}
+            action={
+              <Button onClick={() => setStatusRetry((n) => n + 1)}>
+                {t("common.retry", { defaultValue: "Try again" })}
+              </Button>
+            }
+          />
+        )}
         {getProfileForm()}
       </div>
     </div>

@@ -1,3 +1,4 @@
+import useImagePreview from "utils/hooks/useImagePreview";
 import React, { useEffect, useState } from "react";
 import { withRouter } from "react-router-dom";
 import { Button, Upload, Avatar, Form, Select, Input, Radio } from "antd";
@@ -42,6 +43,7 @@ function PartnerProfileForm({
 }) {
   const { t, i18n } = useTranslation();
   const [image, setImage] = useState(null);
+  const imagePreview = useImagePreview(image);
   const [changedImage, setChangedImage] = useState(false);
   const [edited, setEdited] = useState(false);
   const [, setFinishFlag] = useState(false);
@@ -92,7 +94,7 @@ function PartnerProfileForm({
           beforeUpload={() => false}
           onChange={async (info) => {
             const file = info?.file?.originFileObj || info?.file;
-            if (!file) return;
+            if (!(file instanceof Blob)) return;
             let next = file;
             try {
               next = await resizeImage(file);
@@ -107,15 +109,7 @@ function PartnerProfileForm({
           showUploadList={false}
           maxCount={1}
         >
-          <Avatar
-            size={120}
-            icon={<UserOutlined />}
-            src={
-              image instanceof Blob
-                ? URL.createObjectURL(image)
-                : image && image.url
-            }
-          />
+          <Avatar size={120} icon={<UserOutlined />} src={imagePreview} />
           <Button
             shape="circle"
             icon={<EditFilled />}

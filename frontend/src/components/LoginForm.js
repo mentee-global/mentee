@@ -28,6 +28,7 @@ import {
   REDIRECTS,
 } from "utils/consts";
 import fireauth from "utils/fireauth";
+import { reportClientError } from "utils/errorReport";
 import { fetchUser } from "features/userSlice";
 
 // Resend button for the unverified-email notice. Self-contained so it can hold
@@ -95,66 +96,86 @@ function LoginForm({ role, defaultEmail, n50_flag, location }) {
 
   const onFinish = async ({ email, password }) => {
     if (role == null) return;
+    messageApi.destroy("loginErrors.connection");
     setLoading(true);
     email = email.toLowerCase();
 
-    // Non-admin checking for status of account
-    if (
-      role !== ACCOUNT_TYPE.ADMIN &&
-      role !== ACCOUNT_TYPE.SUPPORT &&
-      role !== ACCOUNT_TYPE.MODERATOR &&
-      role !== ACCOUNT_TYPE.HUB
-    ) {
-      const { profileExists, rightRole } = await checkProfileExists(
+    let res;
+    try {
+      // Non-admin checking for status of account
+      if (
+        role !== ACCOUNT_TYPE.ADMIN &&
+        role !== ACCOUNT_TYPE.SUPPORT &&
+        role !== ACCOUNT_TYPE.MODERATOR &&
+        role !== ACCOUNT_TYPE.HUB
+      ) {
+        const { profileExists, rightRole } = await checkProfileExists(
+          email,
+          role
+        );
+        if (rightRole && parseInt(rightRole) !== role) {
+          messageApi.error({
+            content: t("loginErrors.roleMismatch", {
+              role: t(`common.${ACCOUNT_TYPE_LABELS[parseInt(rightRole)]}`),
+            }),
+            duration: 0,
+            key: "loginErrors.roleMismatch",
+            onClick: () => messageApi.destroy("loginErrors.roleMismatch"),
+          });
+          setLoading(false);
+          return;
+        }
+
+        const { inFirebase } = await checkStatusByEmail(email, role);
+        if (profileExists === false && inFirebase === true) {
+          //redirect to apply with role and email passed
+          messageApi.info({
+            content: t("loginErrors.profileIncomplete", { role: roleLabel }),
+            duration: 0,
+            key: "loginErrors.profileIncomplete",
+            onClick: () => messageApi.destroy("loginErrors.profileIncomplete"),
+          });
+          history.push({
+            pathname: n50_flag ? "/n50/build-profile" : "/build-profile",
+            state: { email, role },
+          });
+          setLoading(false);
+          return;
+        } else if (profileExists === false && inFirebase === false) {
+          messageApi.error({
+            content: t("loginErrors.noAccountForRole", { role: roleLabel }),
+            duration: 0,
+            key: "loginErrors.noAccountForRole",
+            onClick: () => messageApi.destroy("loginErrors.noAccountForRole"),
+          });
+          setLoading(false);
+          return;
+        }
+      }
+
+      res = await login(
         email,
-        role
+        password,
+        role,
+        location ? location.pathname : undefined
       );
-      if (rightRole && parseInt(rightRole) !== role) {
-        messageApi.error({
-          content: t("loginErrors.roleMismatch", {
-            role: t(`common.${ACCOUNT_TYPE_LABELS[parseInt(rightRole)]}`),
-          }),
-          duration: 0,
-          key: "loginErrors.roleMismatch",
-          onClick: () => messageApi.destroy("loginErrors.roleMismatch"),
-        });
-        setLoading(false);
-        return;
-      }
-
-      const { inFirebase } = await checkStatusByEmail(email, role);
-      if (profileExists === false && inFirebase === true) {
-        //redirect to apply with role and email passed
-        messageApi.info({
-          content: t("loginErrors.profileIncomplete", { role: roleLabel }),
-          duration: 0,
-          key: "loginErrors.profileIncomplete",
-          onClick: () => messageApi.destroy("loginErrors.profileIncomplete"),
-        });
-        history.push({
-          pathname: n50_flag ? "/n50/build-profile" : "/build-profile",
-          state: { email, role },
-        });
-        setLoading(false);
-        return;
-      } else if (profileExists === false && inFirebase === false) {
-        messageApi.error({
-          content: t("loginErrors.noAccountForRole", { role: roleLabel }),
-          duration: 0,
-          key: "loginErrors.noAccountForRole",
-          onClick: () => messageApi.destroy("loginErrors.noAccountForRole"),
-        });
-        setLoading(false);
-        return;
-      }
+    } catch (error) {
+      reportClientError({
+        message: error?.message,
+        stack: error?.stack,
+        error,
+      });
+      messageApi.error({
+        content: t("apply.errorConnection", {
+          defaultValue: "Could not connect. Please try again.",
+        }),
+        duration: 0,
+        key: "loginErrors.connection",
+        onClick: () => messageApi.destroy("loginErrors.connection"),
+      });
+      setLoading(false);
+      return;
     }
-
-    const res = await login(
-      email,
-      password,
-      role,
-      location ? location.pathname : undefined
-    );
     if (!res || !res.success) {
       if (res?.data?.result?.existingEmail) {
         messageApi.error({
@@ -189,7 +210,9 @@ function LoginForm({ role, defaultEmail, n50_flag, location }) {
         key: "loginErrors.resetPassword",
         onClick: () => messageApi.destroy("loginErrors.resetPassword"),
       });
+      setLoading(false);
       history.push("/forgot-password");
+      return;
     } else if (res.result.recreateAccount) {
       messageApi.error({
         content: t("loginErrors.reregisterAccount"),
@@ -197,11 +220,16 @@ function LoginForm({ role, defaultEmail, n50_flag, location }) {
         key: "loginErrors.reregisterAccount",
         onClick: () => messageApi.destroy("loginErrors.reregisterAccount"),
       });
+      setLoading(false);
       history.push("/apply");
+      return;
     }
     const unsubscribe = fireauth.auth().onAuthStateChanged(async (user) => {
       unsubscribe();
-      if (!user) return;
+      if (!user) {
+        setLoading(false);
+        return;
+      }
       if (res.result.redirectToVerify) {
         // Email not verified yet. Show a persistent, dismissible notice with a
         // manual "Resend" button instead of silently re-sending the

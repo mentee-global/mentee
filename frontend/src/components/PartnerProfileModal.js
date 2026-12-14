@@ -1,3 +1,4 @@
+import useImagePreview from "utils/hooks/useImagePreview";
 import React, { useState, useEffect } from "react";
 import { Button, Modal, Checkbox, Avatar, Upload } from "antd";
 import ImgCrop from "antd-img-crop";
@@ -35,6 +36,7 @@ function PartnerProfileModal(props) {
   const [sdgs, setSdgs] = useState([]);
   const [regions, setRegions] = useState([]);
   const [image, setImage] = useState(null);
+  const imagePreview = useImagePreview(image);
   const [changedImage, setChangedImage] = useState(false);
   const [edited, setEdited] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -328,16 +330,14 @@ function PartnerProfileModal(props) {
               size={120}
               icon={<UserOutlined />}
               className="modal-profile-icon"
-              src={
-                changedImage
-                  ? image && URL.createObjectURL(image)
-                  : image && image.url
-              }
+              src={imagePreview}
             />
             <ImgCrop rotate aspect={5 / 3} minZoom={0.2}>
               <Upload
-                onChange={async (file) => {
-                  setImage(file.file.originFileObj);
+                onChange={({ file }) => {
+                  const selected = file?.originFileObj ?? file;
+                  if (!(selected instanceof Blob)) return;
+                  setImage(selected);
                   setChangedImage(true);
                 }}
                 accept=".png,.jpg,.jpeg"

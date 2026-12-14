@@ -208,10 +208,10 @@ function App() {
                 <PublicRoute path="/admin" exact>
                   <AdminLogin />
                 </PublicRoute>
-                <PublicRoute path="/support">
+                <PublicRoute path="/support" exact>
                   <SupportLogin role={ACCOUNT_TYPE.SUPPORT} />
                 </PublicRoute>
-                <PublicRoute path="/moderator">
+                <PublicRoute path="/moderator" exact>
                   <SupportLogin role={ACCOUNT_TYPE.MODERATOR} />
                 </PublicRoute>
                 <PublicRoute path="/apply">

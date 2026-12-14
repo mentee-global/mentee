@@ -12,9 +12,9 @@ const instance = axios.create({
 export const isSafeOAuthNext = (next) =>
   typeof next === "string" && next.startsWith("/oauth/");
 
-export const consumeNextParam = () => {
+export const consumeNextParam = (search = window.location.search) => {
   try {
-    const next = new URLSearchParams(window.location.search).get("next");
+    const next = new URLSearchParams(search).get("next");
     return isSafeOAuthNext(next) ? next : null;
   } catch (_) {
     return null;

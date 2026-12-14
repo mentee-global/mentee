@@ -121,6 +121,15 @@ def frontend_error_severity(message: str, stack: str) -> str:
     )
     if "extension://" in origin or "safari-web-extension://" in origin:
         return "warning"
+    # Brave's iOS cosmetic filter runs in the document and can appear in a
+    # WebKit stack without an extension URL when its native bridge returns nil.
+    if (
+        text.startswith("undefined is not an object (evaluating '")
+        and text.endswith(".standardselectors')")
+        and origin.lstrip().startswith("@https://")
+        and "/static/js/" not in origin
+    ):
+        return "warning"
     if text == "invalid call to runtime.sendmessage(). tab not found.":
         return "warning"
     return "error"

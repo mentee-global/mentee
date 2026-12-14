@@ -23,6 +23,16 @@ from api.utils import error_reporting
             "at f (chrome-extension://abc/script.js:1:2)",
             "warning",
         ),
+        (
+            "undefined is not an object (evaluating 'n.standardSelectors')",
+            "@https://app.menteeglobal.org/messages/example:17:6324",
+            "warning",
+        ),
+        (
+            "undefined is not an object (evaluating 'n.standardSelectors')",
+            "@https://app.menteeglobal.org/static/js/main.js:17:6324",
+            "error",
+        ),
         ("Script error.", "", "error"),
         ("Request failed with status code 500", "", "error"),
         (
@@ -105,3 +115,23 @@ def test_sitemap_does_not_start_the_spa(monkeypatch, tmp_path):
     finally:
         if not had_firebase_app and firebase_admin._apps:
             firebase_admin.delete_app(firebase_admin.get_app())
+
+
+def test_application_status_ignores_the_historical_null_nan_request(monkeypatch):
+    from flask import Flask
+
+    from api.views import apply
+
+    lookup = Mock(side_effect=AssertionError("invalid lookups must stop at the route"))
+    monkeypatch.setattr(apply.firebase_admin_auth, "get_user_by_email", lookup)
+    app = Flask(__name__)
+    app.register_blueprint(apply.apply, url_prefix="/api/application")
+    response = app.test_client().get("/api/application/email/status/null/NaN")
+
+    assert response.status_code == 200
+    assert response.json["result"] == {
+        "inFirebase": False,
+        "isVerified": False,
+        "profileExists": False,
+    }
+    lookup.assert_not_called()

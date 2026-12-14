@@ -252,14 +252,17 @@ export const createApplication = (application) => {
 
 const _hasValidEmailAndRole = (email, role) =>
   typeof email === "string" &&
-  email.length > 0 &&
-  Number.isFinite(Number(role));
+  !["", "null", "undefined"].includes(email.trim().toLowerCase()) &&
+  (typeof role === "number" || typeof role === "string") &&
+  /^\d+$/.test(String(role).trim());
 
 export const getApplicationStatus = async (email, role) => {
   if (!_hasValidEmailAndRole(email, role)) {
     return { ok: false, state: null };
   }
-  const requestExtension = `/application/status/${email}/${role}`;
+  const requestExtension = `/application/status/${encodeURIComponent(
+    email.trim()
+  )}/${Number(role)}`;
   try {
     const res = await instance.get(requestExtension);
     return {
@@ -276,7 +279,9 @@ export const checkProfileExists = async (email, role) => {
   if (!_hasValidEmailAndRole(email, role)) {
     return { profileExists: false, rightRole: undefined };
   }
-  const requestExtension = `/application/profile/exists/${email}/${role}`;
+  const requestExtension = `/application/profile/exists/${encodeURIComponent(
+    email.trim()
+  )}/${Number(role)}`;
   const res = await instance.get(requestExtension);
   let profileExists = res.data?.result?.profileExists;
   let rightRole = res.data?.result?.rightRole;
@@ -310,7 +315,9 @@ export const checkStatusByEmail = async (email, role) => {
   if (!_hasValidEmailAndRole(email, role)) {
     return { inFirebase: false, profileExists: false, isVerified: false };
   }
-  const requestExtension = `/application/email/status/${email}/${role}`;
+  const requestExtension = `/application/email/status/${encodeURIComponent(
+    email.trim()
+  )}/${Number(role)}`;
   const res = await instance.get(requestExtension);
   let inFirebase = res.data?.result?.inFirebase;
   let profileExists = res.data?.result?.profileExists;

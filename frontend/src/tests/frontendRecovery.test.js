@@ -1,20 +1,28 @@
 import { renderHook } from "@testing-library/react";
 import firebaseApp from "utils/fireauth";
+import {
+  checkProfileExists,
+  checkStatusByEmail,
+  getApplicationStatus,
+} from "utils/api";
 import { getUserIdToken, login } from "utils/auth.service";
 import useImagePreview from "utils/hooks/useImagePreview";
 
 jest.mock("axios", () => ({
   create: () => ({
+    get: (...args) => mockGet(...args),
     post: (...args) => mockPost(...args),
   }),
 }));
 jest.mock("utils/fireauth", () => ({ auth: jest.fn() }));
 jest.mock("utils/i18n", () => ({ language: "en-US" }));
 
+const mockGet = jest.fn();
 const mockPost = jest.fn();
 
 beforeEach(() => {
   localStorage.clear();
+  mockGet.mockReset();
   mockPost.mockReset();
   firebaseApp.auth.mockReset();
 });
@@ -102,4 +110,37 @@ test("profile previews preserve stored URLs and release previous blob URLs", () 
   } finally {
     [URL.createObjectURL, URL.revokeObjectURL] = previous;
   }
+});
+
+test.each([
+  [null, NaN],
+  ["null", "NaN"],
+  ["undefined", 1],
+  ["   ", 1],
+  ["mentor@example.org", null],
+  ["mentor@example.org", "1.5"],
+])(
+  "application lookups do not send incomplete input (%s, %s)",
+  async (email, role) => {
+    await expect(checkStatusByEmail(email, role)).resolves.toMatchObject({
+      inFirebase: false,
+    });
+    await expect(checkProfileExists(email, role)).resolves.toMatchObject({
+      profileExists: false,
+    });
+    await expect(getApplicationStatus(email, role)).resolves.toMatchObject({
+      ok: false,
+    });
+    expect(mockGet).not.toHaveBeenCalled();
+  }
+);
+
+test("application lookup preserves a plus-address and the selected role", async () => {
+  mockGet.mockResolvedValueOnce({ data: { result: { inFirebase: true } } });
+  await expect(
+    checkStatusByEmail(" mentor+test@example.org ", "2")
+  ).resolves.toMatchObject({ inFirebase: true });
+  expect(mockGet).toHaveBeenCalledWith(
+    "/application/email/status/mentor%2Btest%40example.org/2"
+  );
 });

@@ -37,11 +37,8 @@ const getExternalScriptOrigins = () =>
   [
     ...new Set(
       [...document.scripts]
-        .filter((script) => script.src)
-        .map((script) => new URL(script.src).origin)
-        .filter(
-          (origin) => origin !== window.location.origin && origin !== "null"
-        )
+        .map((script) => sourceWithoutQuery(script.src))
+        .filter((source) => source?.startsWith("http"))
     ),
   ].slice(0, 8);
 

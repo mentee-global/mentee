@@ -9,48 +9,30 @@ import {
 import { ACCOUNT_TYPE, REDIRECTS } from "utils/consts";
 
 function PublicRoute({ children, ...rest }) {
-  var role = getRole();
-  var login_path = "";
-  if (role === ACCOUNT_TYPE.HUB) {
-    login_path = getLoginPath();
-    if (!login_path) login_path = "";
-  }
-  var announcement_detail_flag = false;
-  var oauth_flag = false;
-  var path = rest.path;
-  if (path.indexOf("/announcement/") > -1) {
-    announcement_detail_flag = true;
-  }
-  if (path.indexOf("/oauth/") > -1) {
-    oauth_flag = true;
-  }
-
-  // OAuth resume: a safe ?next=/oauth/... param means the user is mid-flow
-  // from a sibling app that bounced through here because their Flask session
-  // expired. Without this, a stale localStorage.role would redirect them to
-  // their dashboard before LoginForm mounts, dropping the next= param.
-  var oauth_next_flag = Boolean(consumeNextParam());
+  const path = rest.path;
 
   return (
     <Route
       {...rest}
-      render={() =>
-        role == null ||
-        announcement_detail_flag ||
-        oauth_flag ||
-        oauth_next_flag ||
-        hasPendingOAuthRedirect() ? (
-          children
-        ) : (
-          <Redirect
-            to={
-              role === ACCOUNT_TYPE.HUB
-                ? login_path + REDIRECTS[role]
-                : REDIRECTS[role]
-            }
-          />
-        )
-      }
+      render={({ location }) => {
+        // Route can render on a history update without re-rendering this
+        // wrapper. Read the role here so public and private guards agree when
+        // Firebase clears the session and redirects to login.
+        const role = getRole();
+        const redirect = REDIRECTS[role];
+        if (
+          !redirect ||
+          path.includes("/announcement/") ||
+          path.includes("/oauth/") ||
+          consumeNextParam(location.search) ||
+          hasPendingOAuthRedirect()
+        ) {
+          return children;
+        }
+
+        const hubPrefix = role === ACCOUNT_TYPE.HUB ? getLoginPath() || "" : "";
+        return <Redirect to={hubPrefix + redirect} />;
+      }}
     />
   );
 }

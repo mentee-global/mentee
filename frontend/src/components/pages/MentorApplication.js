@@ -475,7 +475,7 @@ function MentorApplication({
             loading={loading}
             disabled={loading}
           >
-            <span>{t("common.submit")}</span>
+            {t("common.submit")}
           </Button>
         </Form.Item>
       </Form>

@@ -1,0 +1,22 @@
+diff --git a/es/Selector/MultipleSelector.js b/es/Selector/MultipleSelector.js
+index d38982743e1b9652014879e6e2d274746656ee87..8be22955b51778eac883ee03e622f107392831b1 100644
+--- a/es/Selector/MultipleSelector.js
++++ b/es/Selector/MultipleSelector.js
+@@ -172,3 +172,5 @@ var SelectSelector = function SelectSelector(props) {
+     className: "".concat(selectionPrefixCls, "-search-mirror"),
+-    "aria-hidden": true
++    "aria-hidden": true,
++    // Browser translation must not rewrite the hidden input width measurement.
++    translate: "no"
+   }, inputValue, "\xA0"));
+diff --git a/lib/Selector/MultipleSelector.js b/lib/Selector/MultipleSelector.js
+index c2bde2b5cd5650daa046d34feb218e655fe5429e..fbfd8e3880f9ea63911900e982a7af1b6f76dad8 100644
+--- a/lib/Selector/MultipleSelector.js
++++ b/lib/Selector/MultipleSelector.js
+@@ -182,3 +182,5 @@ var SelectSelector = function SelectSelector(props) {
+     className: "".concat(selectionPrefixCls, "-search-mirror"),
+-    "aria-hidden": true
++    "aria-hidden": true,
++    // Browser translation must not rewrite the hidden input width measurement.
++    translate: "no"
+   }, inputValue, "\xA0"));

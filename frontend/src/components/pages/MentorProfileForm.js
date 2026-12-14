@@ -1,3 +1,4 @@
+import useImagePreview from "utils/hooks/useImagePreview";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -56,6 +57,7 @@ function MentorProfileForm({
   const { t, i18n } = useTranslation();
   const options = useSelector((state) => state.options);
   const [image, setImage] = useState(null);
+  const imagePreview = useImagePreview(image);
   const [changedImage, setChangedImage] = useState(false);
   const [edited, setEdited] = useState(false);
   const [form] = Form.useForm();
@@ -264,7 +266,7 @@ function MentorProfileForm({
           beforeUpload={() => false}
           onChange={async (info) => {
             const file = info?.file?.originFileObj || info?.file;
-            if (!file) return;
+            if (!(file instanceof Blob)) return;
             let next = file;
             try {
               next = await resizeImage(file);
@@ -279,15 +281,7 @@ function MentorProfileForm({
           showUploadList={false}
           maxCount={1}
         >
-          <Avatar
-            size={120}
-            icon={<UserOutlined />}
-            src={
-              image instanceof Blob
-                ? URL.createObjectURL(image)
-                : image && image.url
-            }
-          />
+          <Avatar size={120} icon={<UserOutlined />} src={imagePreview} />
           <Button
             shape="circle"
             icon={<EditFilled />}

@@ -33,6 +33,18 @@ const sourceWithoutQuery = (source) => {
   }
 };
 
+const getExternalScriptOrigins = () =>
+  [
+    ...new Set(
+      [...document.scripts]
+        .filter((script) => script.src)
+        .map((script) => new URL(script.src).origin)
+        .filter(
+          (origin) => origin !== window.location.origin && origin !== "null"
+        )
+    ),
+  ].slice(0, 8);
+
 export const reportClientError = (payload = {}) => {
   try {
     const message = String(payload.message || "unknown");
@@ -54,6 +66,8 @@ export const reportClientError = (payload = {}) => {
       context: {
         build: getBuild(),
         source: sourceWithoutQuery(payload.source),
+        script_origins:
+          message === "Script error." ? getExternalScriptOrigins() : undefined,
         code: payload.error?.code,
         status: payload.error?.response?.status,
         request_id: payload.error?.response?.headers?.["x-railway-request-id"],

@@ -96,6 +96,7 @@ function LoginForm({ role, defaultEmail, n50_flag, location }) {
 
   const onFinish = async ({ email, password }) => {
     if (role == null) return;
+    messageApi.destroy("loginErrors.connection");
     setLoading(true);
     email = email.toLowerCase();
 

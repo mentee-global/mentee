@@ -230,6 +230,13 @@ def _build_alert_html(log) -> str:
             ):
                 if context.get(key):
                     rows.append(_row(label, context[key]))
+            origins = context.get("script_origins")
+            if isinstance(origins, list):
+                external_origins = ", ".join(
+                    origin for origin in origins[:8] if isinstance(origin, str)
+                )
+                if external_origins:
+                    rows.append(_row("External scripts", external_origins[:512]))
 
     trace_block = ""
     if trace:

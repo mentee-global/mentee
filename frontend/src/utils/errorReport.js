@@ -37,8 +37,9 @@ export const reportClientError = (payload = {}) => {
   try {
     const message = String(payload.message || "unknown");
     const stack = payload.stack || "";
-    const firstFrame = stack.split("\n")[1] || "";
-    const key = `${message}|${firstFrame}`;
+    const endpoint = payload.endpoint || window.location.pathname;
+    const firstFrame = stack.split("\n")[1] || payload.source || "";
+    const key = `${endpoint}|${message}|${firstFrame}`;
     const last = REPORTED.get(key) || 0;
     if (Date.now() - last < THROTTLE_MS) return;
     REPORTED.set(key, Date.now());
@@ -46,9 +47,7 @@ export const reportClientError = (payload = {}) => {
 
     const body = JSON.stringify({
       source: "frontend",
-      endpoint:
-        payload.endpoint ||
-        (typeof window !== "undefined" ? window.location.pathname : ""),
+      endpoint,
       message,
       stack,
       user_agent: typeof navigator !== "undefined" ? navigator.userAgent : "",

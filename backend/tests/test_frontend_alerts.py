@@ -73,3 +73,35 @@ def test_frontend_deduplication_includes_error_message(monkeypatch):
     filters = objects.call_args.kwargs
     assert filters["endpoint"] == "/profile"
     assert filters["exception_message"] == "Different crash"
+
+
+def test_sitemap_does_not_start_the_spa(monkeypatch, tmp_path):
+    from api import create_app
+    from api.models import db
+    from google.auth.credentials import AnonymousCredentials
+    import firebase_admin
+
+    # Register the real routes without connecting to production dependencies.
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("MONGO_URI", "mongodb://localhost/test")
+    monkeypatch.setenv("MONGO_DB", "test")
+    monkeypatch.setenv("OAUTH_ENABLED", "false")
+    monkeypatch.setattr(db, "init_app", lambda app: None)
+    monkeypatch.setattr(
+        "google.auth.default", lambda *args, **kwargs: (AnonymousCredentials(), "test")
+    )
+    had_firebase_app = bool(firebase_admin._apps)
+    try:
+        app = create_app()
+        app.static_folder = str(tmp_path)
+        (tmp_path / "index.html").write_text("<main>MENTEE</main>")
+        client = app.test_client()
+        sitemap = client.get("/sitemap.xml")
+        assert sitemap.status_code == 404
+        assert not sitemap.data
+        login = client.get("/mentor/login")
+        assert login.status_code == 200
+        assert login.data == b"<main>MENTEE</main>"
+    finally:
+        if not had_firebase_app and firebase_admin._apps:
+            firebase_admin.delete_app(firebase_admin.get_app())

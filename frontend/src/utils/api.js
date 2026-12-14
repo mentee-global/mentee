@@ -413,11 +413,10 @@ export const getTrainings = async (
     if (!Array.isArray(trains)) {
       return { ok: true, trainings: [] };
     }
-    for (let train of trains) {
-      const oid = train._id["$oid"];
-      if (!seenOids.has(oid)) {
-        train.id = oid;
-        newTrain.push(train);
+    for (const train of trains) {
+      const oid = train?._id?.$oid ?? train?._id;
+      if (typeof oid === "string" && !seenOids.has(oid)) {
+        newTrain.push({ ...train, id: oid });
         seenOids.add(oid);
       }
     }

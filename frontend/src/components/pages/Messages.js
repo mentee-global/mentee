@@ -3,7 +3,8 @@ import { withRouter } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 
 import MessagesSidebar from "components/MessagesSidebar";
-import { Layout } from "antd";
+import { Alert, Button, Layout } from "antd";
+import { useTranslation } from "react-i18next";
 import MessagesChatArea from "components/MessagesChatArea";
 import {
   getLatestMessages,
@@ -25,14 +26,17 @@ const objectId = (value) => value?.$oid || value;
 
 function Messages(props) {
   const { history } = props;
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   const [latestConvos, setLatestConvos] = useState([]);
   const [paused, setPaused] = useState(false);
   const activeMessageId = useSelector(
     (state) => state.messages.activeMessageId
   );
-  const [userType, setUserType] = useState();
   const [messages, setMessages] = useState([]);
+  const [loadedThread, setLoadedThread] = useState(null);
+  const [threadError, setThreadError] = useState(false);
+  const [threadRetry, setThreadRetry] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [beforeCursor, setBeforeCursor] = useState(null);
@@ -56,7 +60,7 @@ function Messages(props) {
     async function fetchLatest() {
       setSidebarLoading(true);
       const result = await getLatestMessages(profileId);
-      setLatestConvos(asArray(result?.data));
+      if (!result?.error) setLatestConvos(asArray(result?.data));
       setSidebarLoading(false);
     }
     fetchLatest();
@@ -92,9 +96,13 @@ function Messages(props) {
       setSidebarLoading(true);
       const data = await getLatestMessages(profileId);
       const restricted_partners = await fetchPartners(true, null);
+      setRestrictedPartners(asArray(restricted_partners).filter(Boolean));
+      if (data?.error) {
+        setSidebarLoading(false);
+        return;
+      }
       const latest = asArray(data?.data);
       setLatestConvos(latest);
-      setRestrictedPartners(asArray(restricted_partners));
       // Only auto-open the first contact when the URL doesn't already point at a
       // specific conversation. Otherwise a refresh (or deep-link) on one thread
       // would bounce the user to the first contact instead of staying put.
@@ -122,7 +130,9 @@ function Messages(props) {
           !hasValidReceiver
         ) {
           history.push(
-            `/messages/${data?.data[0].otherId}?user_type=${data?.data[0].otherUser.user_type}`
+            `/messages/${latest[0].otherId}?user_type=${
+              latest[0].otherUser?.user_type ?? ""
+            }`
           );
         }
       } else {
@@ -139,75 +149,76 @@ function Messages(props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profileId]);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    var user_type = new URLSearchParams(props.location.search).get("user_type");
-    dispatch(
-      setActiveMessageId(props.match ? props.match.params.receiverId : null)
-    );
-    setUserType(user_type);
-  });
+  const receiverId = props.match?.params?.receiverId ?? null;
+  const query = new URLSearchParams(props.location.search);
+  const userType = query.get("user_type");
+  const deepLinkMessageId = query.get("message_id");
+  const threadKey = `${profileId}:${receiverId}`;
+  const isLoadedThread = loadedThread === threadKey;
 
   useEffect(() => {
+    dispatch(setActiveMessageId(receiverId));
+  }, [dispatch, receiverId]);
+
+  useEffect(() => {
+    setThreadError(false);
+    if (!profileId || !receiverId || receiverId.length <= 3) {
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+    setLoading(true);
     async function getData() {
-      var user_type = new URLSearchParams(props.location.search).get(
-        "user_type"
-      );
-      const deepLinkMessageId = new URLSearchParams(props.location.search).get(
-        "message_id"
-      );
-      dispatch(
-        setActiveMessageId(props.match ? props.match.params.receiverId : null)
-      );
-      setUserType(user_type);
-
-      if (activeMessageId && profileId && activeMessageId.length > 3) {
-        const convo = activeMessageId;
-        setLoading(true);
-        try {
-          if (deepLinkMessageId) {
-            // Deep-link from search: load the whole thread so the target message
-            // is present in the DOM and can be scrolled to.
-            const full = await getMessageData(profileId, activeMessageId);
-            if (activeMessageIdRef.current !== convo) return;
-            setMessages(asArray(full));
-            setHasMore(false);
-            setBeforeCursor(null);
-          } else {
-            const {
-              messages: page,
-              hasMore: more,
-              nextBefore,
-              nextBeforeId,
-            } = await getDirectMessagesPage(profileId, activeMessageId, {
-              limit: THREAD_PAGE_SIZE,
-            });
-            if (activeMessageIdRef.current !== convo) return;
-            setMessages(asArray(page));
-            setHasMore(more);
-            setBeforeCursor(
-              nextBefore && nextBeforeId
-                ? { before: nextBefore, beforeId: nextBeforeId }
-                : null
-            );
+      try {
+        if (deepLinkMessageId) {
+          const full = await getMessageData(profileId, receiverId);
+          if (!active) return;
+          setMessages(asArray(full));
+          setHasMore(false);
+          setBeforeCursor(null);
+        } else {
+          const {
+            messages: page,
+            error,
+            hasMore,
+            nextBefore,
+            nextBeforeId,
+          } = await getDirectMessagesPage(profileId, receiverId, {
+            limit: THREAD_PAGE_SIZE,
+          });
+          if (!active) return;
+          if (error) {
+            setThreadError(true);
+            return;
           }
-        } finally {
-          if (activeMessageIdRef.current === convo) {
-            setLoading(false);
-          }
+          setMessages(asArray(page));
+          setHasMore(hasMore);
+          setBeforeCursor(
+            nextBefore && nextBeforeId
+              ? { before: nextBefore, beforeId: nextBeforeId }
+              : null
+          );
         }
+        setLoadedThread(threadKey);
+      } catch (error) {
+        if (!active) return;
+        console.error(error);
+        setThreadError(true);
+      } finally {
+        if (active) setLoading(false);
       }
     }
     getData();
-    // profileId is included so the thread still loads on a full page refresh,
-    // where the Firebase-derived profileId resolves after activeMessageId is set.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeMessageId, profileId]);
+    return () => {
+      active = false;
+    };
+  }, [profileId, receiverId, deepLinkMessageId, threadKey, threadRetry]);
 
   const refreshLatestConvos = (delay = 500) => {
     setTimeout(async () => {
       const result = await getLatestMessages(profileId);
-      setLatestConvos(asArray(result?.data));
+      if (!result?.error) setLatestConvos(asArray(result?.data));
     }, delay);
   };
 
@@ -238,7 +249,7 @@ function Messages(props) {
   // prepend it. The keyset cursor is exclusive so pages don't overlap; the _id
   // de-dupe is just defense-in-depth.
   const loadOlderMessages = async () => {
-    if (!hasMore || loadingOlder || !beforeCursor) return;
+    if (!isLoadedThread || !hasMore || loadingOlder || !beforeCursor) return;
     const convo = activeMessageId;
     setLoadingOlder(true);
     try {
@@ -293,8 +304,20 @@ function Messages(props) {
         loading={sidebarLoading}
       />
       <Layout style={{ backgroundColor: "white" }}>
+        {threadError && (
+          <Alert
+            type="warning"
+            showIcon
+            message={t("apply.errorConnection")}
+            action={
+              <Button onClick={() => setThreadRetry((count) => count + 1)}>
+                {t("common.retry", { defaultValue: "Try again" })}
+              </Button>
+            }
+          />
+        )}
         <MessagesChatArea
-          messages={messages}
+          messages={isLoadedThread ? messages : []}
           activeMessageId={activeMessageId}
           socket={socket}
           addMyMessage={addMyMessage}
@@ -308,7 +331,7 @@ function Messages(props) {
           restrictedPartners={restrictedPartners}
           user={user}
           paused={paused}
-          hasMore={hasMore}
+          hasMore={isLoadedThread && hasMore}
           loadingOlder={loadingOlder}
           loadOlderMessages={loadOlderMessages}
         />

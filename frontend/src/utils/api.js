@@ -139,10 +139,9 @@ export const fetchAccounts = (
     (response) => {
       const account_data = response?.data?.result?.accounts;
       if (!Array.isArray(account_data)) return [];
-      account_data.forEach((account_item) => {
-        account_item.role = type;
-      });
-      return account_data;
+      return account_data
+        .filter((account) => account && typeof account === "object")
+        .map((account) => ({ ...account, role: type }));
     },
     (err) => {
       console.error(err);
@@ -321,9 +320,8 @@ export const checkStatusByEmail = async (email, role) => {
 export const getSignedData = async (role) => {
   const requestExtension = `/training/getSignedDoc/${role}`;
   const res = await authGet(requestExtension, {}).catch(console.error);
-
-  const data = res.data.result.signed;
-  return data;
+  const data = res?.data?.result?.signed;
+  return Array.isArray(data) ? data : undefined;
 };
 export const getSignedDocfile = async (id, role) => {
   const requestExtension = `/training/getSignedDocfile/${id}/${role}`;
@@ -1339,12 +1337,12 @@ export const getLatestMessages = (user_id) => {
   return authGet(requestExtension).then(
     (response) => ({
       data: Array.isArray(response?.data?.result?.data)
-        ? response.data.result.data
+        ? response.data.result.data.filter((entry) => entry?.otherId)
         : [],
     }),
     (err) => {
       console.error(err);
-      return { data: [] };
+      return { data: [], error: true };
     }
   );
 };
@@ -1411,20 +1409,12 @@ export const getMessageData = (sender_id, recipient_id) => {
   if (typeof recipient_id !== "string" || !sender_id)
     return Promise.resolve([]);
   const requestExtension = `/messages/direct/?recipient_id=${recipient_id}&sender_id=${sender_id}`;
-  return authGet(requestExtension).then(
-    (response) => {
-      const result = response?.data?.result;
-      const msgs = Array.isArray(result?.Messages) ? result.Messages : [];
-      const held = Array.isArray(result?.HeldMessages)
-        ? result.HeldMessages
-        : [];
-      return mergeHeldMessages(msgs, held);
-    },
-    (err) => {
-      console.error(err);
-      return [];
-    }
-  );
+  return authGet(requestExtension).then((response) => {
+    const result = response?.data?.result;
+    const msgs = Array.isArray(result?.Messages) ? result.Messages : [];
+    const held = Array.isArray(result?.HeldMessages) ? result.HeldMessages : [];
+    return mergeHeldMessages(msgs, held);
+  });
 };
 
 // Paginated thread fetch: returns the newest `limit` messages (oldest->newest),

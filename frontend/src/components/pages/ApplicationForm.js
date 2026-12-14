@@ -166,7 +166,7 @@ const ApplicationForm = ({ location, history }) => {
                 key="back"
                 onClick={() => history.push("/")}
               >
-                {t("common.back")}
+                <span>{t("common.back")}</span>
               </Button>,
             ]}
           />

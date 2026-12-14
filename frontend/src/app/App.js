@@ -92,12 +92,10 @@ function App() {
     const getData = async () => {
       let data = await fetchAccounts(ACCOUNT_TYPE.HUB);
       if (data) {
-        var temp = {};
-        data.map((item) => {
-          temp["/" + item.url] = item;
-          return true;
-        });
-        setAllHubData(temp);
+        const hubs = data.filter((item) => item?.url);
+        setAllHubData(
+          Object.fromEntries(hubs.map((item) => ["/" + item.url, item]))
+        );
       }
     };
     getData();

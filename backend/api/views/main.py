@@ -1907,21 +1907,31 @@ def report_frontend_error():
     if _fe_rate_limited(ip):
         return create_response(status=429, message="Rate limited")
 
-    data = request.get_json(silent=True) or {}
-    message = data.get("message") or "Unknown frontend error"
-    exc = _FrontendError(str(message)[:1024])
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return create_response(status=400, message="Invalid frontend report")
+    message = str(data.get("message") or "Unknown frontend error")[:1024]
+    stack = data.get("stack")
+    stack = stack[:8192] if isinstance(stack, str) else ""
+    exc = _FrontendError(message)
 
     extra = {
         "endpoint": data.get("endpoint") or data.get("url") or "frontend",
         "user_email": data.get("user_email"),
         "user_role": data.get("user_role"),
-        "traceback": (data.get("stack") or "")[:8192],
-        "user_agent": data.get("user_agent") or request.headers.get("User-Agent"),
+        "traceback": stack,
+        "user_agent": data.get("user_agent"),
     }
+    extra = {key: value for key, value in extra.items() if isinstance(value, str)}
 
-    from api.utils.error_reporting import record_error, maybe_notify_dev
+    from api.utils.error_reporting import (
+        frontend_error_severity,
+        record_error,
+        maybe_notify_dev,
+    )
 
-    log_id = record_error("error", "frontend", exc, request_obj=request, extra=extra)
+    severity = frontend_error_severity(message, stack)
+    log_id = record_error(severity, "frontend", exc, request_obj=request, extra=extra)
     if log_id:
         maybe_notify_dev(log_id)
     return create_response(message="ok")

@@ -143,16 +143,16 @@ function AdminAccountData() {
     let out = displayData;
 
     if (searchText) {
-      const re = new RegExp(searchText, "i");
-      out = out.filter((acc) =>
-        displayOption === keys.PARTNER
-          ? acc.organization?.match(re)
-          : acc.name?.match(re)
-      );
+      const query = searchText.toLowerCase();
+      out = out.filter((acc) => {
+        const label =
+          displayOption === keys.PARTNER ? acc.organization : acc.name;
+        return label?.toLowerCase().includes(query);
+      });
     }
     if (partnerSearchText) {
-      const re = new RegExp(partnerSearchText, "i");
-      out = out.filter((acc) => acc.partner?.match(re));
+      const query = partnerSearchText.toLowerCase();
+      out = out.filter((acc) => acc.partner?.toLowerCase().includes(query));
     }
     if (searchHubUserId && displayOption === keys.PARTNER) {
       out = out.filter((acc) => acc.hub_id === searchHubUserId);

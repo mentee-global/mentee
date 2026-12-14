@@ -92,6 +92,40 @@ def _extract_ip(request_obj) -> Optional[str]:
         return None
 
 
+def frontend_error_severity(message: str, stack: str) -> str:
+    """Keep browser/environment failures in Error Logs without emailing admins."""
+    text = message.lower()
+    if any(
+        code in text
+        for code in ("installations/app-offline", "auth/network-request-failed")
+    ):
+        return "warning"
+    if text in {
+        "network error",
+        "database deleted by request of the user",
+    } or text.startswith(
+        (
+            "a network error (such as timeout, interrupted connection or unreachable host)",
+            "unknownerror: connection to indexed database server lost",
+            "timeout of 30000ms exceeded",
+        )
+    ):
+        return "warning"
+
+    # A browser extension can also appear below an application frame. Only
+    # downgrade when the originating frame belongs to the extension.
+    first_frames = stack.split("\n--- componentStack ---", 1)[0].splitlines()
+    origin = next(
+        (line for line in first_frames if "://" in line),
+        "",
+    )
+    if "extension://" in origin or "safari-web-extension://" in origin:
+        return "warning"
+    if text == "invalid call to runtime.sendmessage(). tab not found.":
+        return "warning"
+    return "error"
+
+
 def record_error(
     severity: str,
     source: str,
@@ -179,6 +213,23 @@ def _build_alert_html(log) -> str:
         rows.append(_row("Role", log.user_role))
     if log.ip:
         rows.append(_row("IP", log.ip))
+    if log.source == "frontend":
+        if log.user_agent:
+            rows.append(_row("Browser", log.user_agent))
+        try:
+            context = json.loads(log.request_payload or "{}").get("context")
+        except (ValueError, AttributeError):
+            context = None
+        if isinstance(context, dict):
+            for key, label in (
+                ("build", "Build"),
+                ("source", "Script"),
+                ("code", "Error code"),
+                ("status", "HTTP status"),
+                ("request_id", "Request ID"),
+            ):
+                if context.get(key):
+                    rows.append(_row(label, context[key]))
 
     trace_block = ""
     if trace:
@@ -231,16 +282,23 @@ def maybe_notify_dev(error_log_id: Optional[str]) -> None:
         if log is None:
             return
 
-        # Rate-limit: skip if a notified entry for the same exception+endpoint
-        # was sent in the last NOTIFY_WINDOW_MIN minutes.
+        if log.source == "frontend" and log.severity == "warning":
+            return
+
+        # Frontend reports share one exception type, so include the message to
+        # keep an unrelated crash on the same route from losing its alert.
         window_start = datetime.utcnow() - timedelta(minutes=_NOTIFY_WINDOW_MIN)
-        already = ErrorLog.objects(
-            exception_type=log.exception_type,
-            endpoint=log.endpoint,
-            notified=True,
-            timestamp__gte=window_start,
-            id__ne=log.id,
-        ).first()
+        criteria = {
+            "source": log.source,
+            "exception_type": log.exception_type,
+            "endpoint": log.endpoint,
+            "notified": True,
+            "timestamp__gte": window_start,
+            "id__ne": log.id,
+        }
+        if log.source == "frontend":
+            criteria["exception_message"] = log.exception_message
+        already = ErrorLog.objects(**criteria).first()
         if already is not None:
             return
 

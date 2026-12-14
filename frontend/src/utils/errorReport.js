@@ -18,6 +18,21 @@ const trimMap = () => {
   }
 };
 
+const getBuild = () =>
+  [...document.scripts]
+    .map(({ src }) => src.match(/\/static\/js\/main\.([\da-f]+)\.js(?:$|\?)/))
+    .find(Boolean)?.[1];
+
+const sourceWithoutQuery = (source) => {
+  if (!source) return undefined;
+  try {
+    const url = new URL(source, window.location.origin);
+    return url.origin === window.location.origin ? url.pathname : url.origin;
+  } catch (_) {
+    return undefined;
+  }
+};
+
 export const reportClientError = (payload = {}) => {
   try {
     const message = String(payload.message || "unknown");
@@ -37,7 +52,13 @@ export const reportClientError = (payload = {}) => {
       message,
       stack,
       user_agent: typeof navigator !== "undefined" ? navigator.userAgent : "",
-      url: typeof window !== "undefined" ? window.location.href : "",
+      context: {
+        build: getBuild(),
+        source: sourceWithoutQuery(payload.source),
+        code: payload.error?.code,
+        status: payload.error?.response?.status,
+        request_id: payload.error?.response?.headers?.["x-railway-request-id"],
+      },
       user_email: payload.user_email,
       user_role: payload.user_role,
     });

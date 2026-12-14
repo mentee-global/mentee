@@ -557,7 +557,7 @@ function MenteeApplication({
           <Select
             showSearch
             filterOption={(input, option) =>
-              (option?.label.toLowerCase() ?? "").includes(input.toLowerCase())
+              (option?.label?.toLowerCase() ?? "").includes(input.toLowerCase())
             }
             disabled={n50_flag}
             options={[...partnerOptions]}
@@ -572,7 +572,7 @@ function MenteeApplication({
             loading={loading}
             disabled={loading}
           >
-            {t("common.submit")}
+            <span>{t("common.submit")}</span>
           </Button>
         </Form.Item>
       </Form>

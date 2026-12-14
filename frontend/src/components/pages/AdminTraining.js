@@ -301,10 +301,12 @@ const AdminTraining = () => {
     setTranslateOpen(true);
   };
 
-  useMemo(() => {
+  useEffect(() => {
+    let active = true;
     const getData = async () => {
       setLoading(true);
-      let result = await getTrainings(role);
+      const result = await getTrainings(role);
+      if (!active) return;
       if (result?.ok) {
         const newData = Array.isArray(result.trainings) ? result.trainings : [];
         const sortedData = [...newData].sort(
@@ -323,7 +325,9 @@ const AdminTraining = () => {
       setLoading(false);
     };
     getData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      active = false;
+    };
   }, [role, reload]);
 
   const columns = [

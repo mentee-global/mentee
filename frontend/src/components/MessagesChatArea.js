@@ -142,25 +142,10 @@ function MessagesChatArea(props) {
     async function fetchAccount() {
       var account = null;
       if (user && user.pair_partner && user.pair_partner.restricted) {
-        var same_kind_user_ids = [];
-        if (
-          user.pair_partner.assign_mentees &&
-          user.pair_partner.assign_mentees.length > 0
-        ) {
-          user.pair_partner.assign_mentees.map((item) => {
-            same_kind_user_ids.push(item.id);
-            return false;
-          });
-        }
-        if (
-          user.pair_partner.assign_mentors &&
-          user.pair_partner.assign_mentors.length > 0
-        ) {
-          user.pair_partner.assign_mentors.map((item) => {
-            same_kind_user_ids.push(item.id);
-            return false;
-          });
-        }
+        const same_kind_user_ids = [
+          ...asArray(user.pair_partner.assign_mentees),
+          ...asArray(user.pair_partner.assign_mentors),
+        ].map((item) => item?.id);
         if (
           otherId &&
           same_kind_user_ids.includes(otherId) &&
@@ -174,13 +159,13 @@ function MessagesChatArea(props) {
           safeRestrictedPartners.map((partner_item) => {
             if (partner_item.assign_mentors) {
               asArray(partner_item.assign_mentors).map((assign_item) => {
-                restricted_user_ids.push(assign_item.id);
+                restricted_user_ids.push(assign_item?.id);
                 return false;
               });
             }
             if (partner_item.assign_mentees) {
               asArray(partner_item.assign_mentees).map((assign_item) => {
-                restricted_user_ids.push(assign_item.id);
+                restricted_user_ids.push(assign_item?.id);
                 return false;
               });
             }

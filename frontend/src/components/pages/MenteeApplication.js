@@ -557,7 +557,7 @@ function MenteeApplication({
           <Select
             showSearch
             filterOption={(input, option) =>
-              (option?.label.toLowerCase() ?? "").includes(input.toLowerCase())
+              (option?.label?.toLowerCase() ?? "").includes(input.toLowerCase())
             }
             disabled={n50_flag}
             options={[...partnerOptions]}

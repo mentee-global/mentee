@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useContext, createContext } from "react";
 import fireauth from "utils/fireauth";
-import { getIdTokenResult, logout } from "utils/auth.service";
+import { logout } from "utils/auth.service";
 import { ACCOUNT_TYPE } from "utils/consts";
 
 const authContext = createContext();
@@ -77,8 +77,10 @@ function useProvideAuth() {
     const unsubscribe = fireauth.auth().onAuthStateChanged(async (user) => {
       if (!user) return;
 
-      await getIdTokenResult(true)
+      await user
+        .getIdTokenResult(true)
         .then((idTokenResult) => {
+          if (fireauth.auth().currentUser !== user) return;
           const { role, profileId } = idTokenResult.claims;
           const supportUserID = localStorage.getItem("support_user_id");
           const cur_role = localStorage.getItem("role");

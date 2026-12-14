@@ -18,12 +18,37 @@ const trimMap = () => {
   }
 };
 
+const getBuild = () =>
+  [...document.scripts]
+    .map(({ src }) => src.match(/\/static\/js\/main\.([\da-f]+)\.js(?:$|\?)/))
+    .find(Boolean)?.[1];
+
+const sourceWithoutQuery = (source) => {
+  if (!source) return undefined;
+  try {
+    const url = new URL(source, window.location.origin);
+    return url.origin === window.location.origin ? url.pathname : url.origin;
+  } catch (_) {
+    return undefined;
+  }
+};
+
+const getExternalScriptOrigins = () =>
+  [
+    ...new Set(
+      [...document.scripts]
+        .map((script) => sourceWithoutQuery(script.src))
+        .filter((source) => source?.startsWith("http"))
+    ),
+  ].slice(0, 8);
+
 export const reportClientError = (payload = {}) => {
   try {
     const message = String(payload.message || "unknown");
     const stack = payload.stack || "";
-    const firstFrame = stack.split("\n")[1] || "";
-    const key = `${message}|${firstFrame}`;
+    const endpoint = payload.endpoint || window.location.pathname;
+    const firstFrame = stack.split("\n")[1] || payload.source || "";
+    const key = `${endpoint}|${message}|${firstFrame}`;
     const last = REPORTED.get(key) || 0;
     if (Date.now() - last < THROTTLE_MS) return;
     REPORTED.set(key, Date.now());
@@ -31,13 +56,19 @@ export const reportClientError = (payload = {}) => {
 
     const body = JSON.stringify({
       source: "frontend",
-      endpoint:
-        payload.endpoint ||
-        (typeof window !== "undefined" ? window.location.pathname : ""),
+      endpoint,
       message,
       stack,
       user_agent: typeof navigator !== "undefined" ? navigator.userAgent : "",
-      url: typeof window !== "undefined" ? window.location.href : "",
+      context: {
+        build: getBuild(),
+        source: sourceWithoutQuery(payload.source),
+        script_origins:
+          message === "Script error." ? getExternalScriptOrigins() : undefined,
+        code: payload.error?.code,
+        status: payload.error?.response?.status,
+        request_id: payload.error?.response?.headers?.["x-railway-request-id"],
+      },
       user_email: payload.user_email,
       user_role: payload.user_role,
     });

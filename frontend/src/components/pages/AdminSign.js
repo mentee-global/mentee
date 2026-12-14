@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   downloadBlob,
   getSignedData,
@@ -48,10 +48,12 @@ const AdminSign = () => {
     );
   };
 
-  useMemo(() => {
+  useEffect(() => {
+    let active = true;
     const getData = async () => {
       setLoading(true);
-      let newData = await getSignedData(role);
+      const newData = await getSignedData(role);
+      if (!active) return;
       if (newData) {
         setSignedData(newData);
       } else {
@@ -64,7 +66,9 @@ const AdminSign = () => {
       setLoading(false);
     };
     getData();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      active = false;
+    };
   }, [role, reload]);
 
   const columns = [

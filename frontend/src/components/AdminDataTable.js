@@ -14,6 +14,7 @@ import {
   Tag,
   Tooltip,
   Alert,
+  Typography,
 } from "antd";
 import {
   LinkOutlined,
@@ -34,6 +35,7 @@ import {
   MENTOR_PROFILE,
   ACCOUNT_TYPE,
   PARTNER_PROFILE,
+  N50_ID,
   EFFECTIVE_STAGE_COLORS,
   EFFECTIVE_STAGE_LABELS,
   EFFECTIVE_STAGE_DESCRIPTIONS,
@@ -924,6 +926,31 @@ function AdminDataTable({
                   <span onClick={() => showModal(item)} className="link-span">
                     {mentee_nums}
                   </span>
+                );
+              }}
+            />
+            <Column
+              title="Mentee application"
+              dataIndex="id"
+              key="mentee-application"
+              align="center"
+              render={(id, partner) => {
+                if (!id || partner.hub_id) return null;
+                const url = new URL(
+                  id === N50_ID ? "/n50/apply" : "/apply",
+                  window.location.origin
+                );
+                url.searchParams.set("partner", id);
+                return (
+                  <Typography.Text copyable={{ text: url.href }}>
+                    <a
+                      href={url.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Apply as mentee
+                    </a>
+                  </Typography.Text>
                 );
               }}
             />

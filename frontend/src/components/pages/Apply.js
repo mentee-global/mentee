@@ -27,6 +27,8 @@ function Apply({ history, location }) {
   const [messageApi, contextHolder] = message.useMessage();
   const [applicationData, setApplicationData] = useState(null);
   const query = useQuery();
+  const partnerId =
+    query.getAll("partner").length > 1 ? "" : query.get("partner");
   const [form] = Form.useForm();
   var n50_flag = false;
   if (location && location.pathname.includes("n50")) {
@@ -64,7 +66,13 @@ function Apply({ history, location }) {
     if (currentState !== undefined) {
       history.push({
         pathname: stateItems[currentState].redirect,
-        state: { email, role, ignoreHomeLayout: true, applicationData },
+        state: {
+          email,
+          role,
+          ignoreHomeLayout: true,
+          applicationData,
+          partnerId: currentState === stepNumeration.apply ? partnerId : null,
+        },
       });
       return;
     }
@@ -202,7 +210,10 @@ function Apply({ history, location }) {
         }}
         initialValues={{
           email: query.get("email"),
-          role: query.get("role") && parseInt(query.get("role")),
+          role:
+            partnerId !== null
+              ? ACCOUNT_TYPE.MENTEE
+              : query.get("role") && parseInt(query.get("role")),
         }}
       >
         <Form.Item
@@ -237,7 +248,7 @@ function Apply({ history, location }) {
             },
           ]}
         >
-          <Select>
+          <Select disabled={partnerId !== null}>
             <Option id="select_mentor" value={ACCOUNT_TYPE.MENTOR}>
               {t("common.mentor")}
             </Option>

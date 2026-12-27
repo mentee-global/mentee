@@ -1,6 +1,16 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useSelector } from "react-redux";
-import { Form, Input, Radio, Typography, Select, Button, message } from "antd";
+import {
+  Alert,
+  Form,
+  Input,
+  Radio,
+  Spin,
+  Typography,
+  Select,
+  Button,
+  message,
+} from "antd";
 import { useTranslation } from "react-i18next";
 import { createApplication, fetchPartners, getAllcountries } from "utils/api";
 import { loadDraft, saveDraft, clearDraft } from "utils/formDraft";
@@ -10,6 +20,7 @@ import { N50_ID } from "utils/consts";
 const { Paragraph } = Typography;
 function MenteeApplication({
   email,
+  partnerId = null,
   role,
   n50_flag,
   onSubmitSuccess,
@@ -18,7 +29,8 @@ function MenteeApplication({
   const { t } = useTranslation();
   const options = useSelector((state) => state.options);
   const [loading, setLoading] = useState();
-  const [partnerOptions, setPartnerOptions] = useState([]);
+  const [partnerOptions, setPartnerOptions] = useState(null);
+  const fixedPartner = n50_flag ? N50_ID : partnerId;
   const [countryOptions, setCountryOptions] = useState([]);
   const [form] = Form.useForm();
   const draftKey = email ? `mentee:${email}` : null;
@@ -159,9 +171,6 @@ function MenteeApplication({
   ];
 
   const onFinish = async (values) => {
-    if (n50_flag) {
-      values.partner = N50_ID;
-    }
     setLoading(true);
     let immigrantStatus = values.immigrantStatus;
     let topics = values.topics;
@@ -209,7 +218,7 @@ function MenteeApplication({
       workstate: workState,
       isSocial: values.socialMedia,
       questions: values.questions,
-      partner: values.partner === "" ? null : values.partner,
+      partner: fixedPartner ?? (values.partner === "" ? null : values.partner),
       date_submitted: new Date(),
       role,
     };
@@ -224,6 +233,23 @@ function MenteeApplication({
     }
   };
 
+  if (partnerId !== null) {
+    if (!partnerOptions) return <Spin />;
+    if (
+      !partnerId ||
+      partnerId !== fixedPartner ||
+      !partnerOptions.some((option) => option.value === partnerId)
+    ) {
+      return (
+        <Alert
+          type="error"
+          showIcon
+          message={t("commonApplication.invalidPartnerLink")}
+        />
+      );
+    }
+  }
+
   return (
     <div>
       <Form
@@ -232,7 +258,9 @@ function MenteeApplication({
         layout="vertical"
         style={{ width: "100%" }}
         initialValues={
-          initialDraft || (n50_flag ? { partner: N50_ID } : undefined)
+          fixedPartner !== null
+            ? { ...initialDraft, partner: fixedPartner }
+            : initialDraft
         }
         onValuesChange={(_, all) => draftKey && saveDraft(draftKey, all)}
         scrollToFirstError
@@ -559,8 +587,8 @@ function MenteeApplication({
             filterOption={(input, option) =>
               (option?.label?.toLowerCase() ?? "").includes(input.toLowerCase())
             }
-            disabled={n50_flag}
-            options={[...partnerOptions]}
+            disabled={fixedPartner !== null}
+            options={partnerOptions || []}
           />
         </Form.Item>
         <Form.Item>

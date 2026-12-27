@@ -182,6 +182,7 @@
     "retry": "Retry"
   },
   "commonApplication": {
+    "invalidPartnerLink": "This partner link is invalid or no longer available. Ask the organization for a new link.",
     "no-affiliation": "no-affiliation",
     "partner": "If you are currently affiliated to a partner organization, please select it from the below list, or select no-affiliation.",
     "genderIdentification": "What do you identify as?",

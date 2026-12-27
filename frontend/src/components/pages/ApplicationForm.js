@@ -71,6 +71,7 @@ const ApplicationForm = ({ location, history }) => {
       case ACCOUNT_TYPE.MENTEE:
         return (
           <MenteeApplication
+            partnerId={location.state?.partnerId}
             email={email}
             n50_flag={n50_flag}
             role={role}

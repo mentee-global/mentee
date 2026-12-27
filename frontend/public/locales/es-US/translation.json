@@ -181,6 +181,7 @@
     "retry": "Reintentar"
   },
   "commonApplication": {
+    "invalidPartnerLink": "Este enlace de la organización no es válido o ya no está disponible. Pide a la organización un enlace nuevo.",
     "no-affiliation": "sin afiliación",
     "partner": "Si actualmente está afiliado a una organización asociada, selecciónela de la lista a continuación o seleccione sin afiliación.",
     "genderIdentification": "¿Cómo te identificas?",

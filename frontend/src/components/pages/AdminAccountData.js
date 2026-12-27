@@ -328,7 +328,12 @@ function AdminAccountData() {
     setGuestModalVisible(true);
   };
 
-  // Download handler - uses current active tab to determine what to download
+  const filteredIds =
+    hasActiveFilters &&
+    (displayOption === keys.MENTORS || displayOption === keys.MENTEES)
+      ? filterData.map((row) => row._id?.$oid || row.id).filter(Boolean)
+      : null;
+
   const handleDownload = async () => {
     if (!canDownload) {
       message.info("Download not available for this account type");
@@ -337,12 +342,6 @@ function AdminAccountData() {
 
     setIsDownloading(true);
     try {
-      // When filters are active on a Mentor/Mentee tab, send only the IDs
-      // that are currently visible so the export matches the view.
-      const filteredIds = hasActiveFilters
-        ? filterData.map((r) => r._id?.$oid || r.id).filter(Boolean)
-        : null;
-
       switch (displayOption) {
         case keys.MENTORS:
           await downloadMentorsData(filteredIds ? { ids: filteredIds } : {});
@@ -742,9 +741,7 @@ function AdminAccountData() {
           {canDownload && (
             <Tooltip
               title={
-                hasActiveFilters &&
-                (displayOption === keys.MENTORS ||
-                  displayOption === keys.MENTEES)
+                filteredIds
                   ? `Exports the ${filterData.length} filtered ${getViewTitle(
                       displayOption
                     ).toLowerCase()} currently visible`
@@ -759,13 +756,11 @@ function AdminAccountData() {
                 type="primary"
                 icon={<DownloadOutlined />}
                 onClick={handleDownload}
+                disabled={isReloading || filteredIds?.length === 0}
                 loading={isDownloading}
               >
                 Download {getViewTitle(displayOption)}
-                {hasActiveFilters &&
-                  (displayOption === keys.MENTORS ||
-                    displayOption === keys.MENTEES) &&
-                  ` (${filterData.length})`}
+                {filteredIds && ` (${filterData.length})`}
               </Button>
             </Tooltip>
           )}

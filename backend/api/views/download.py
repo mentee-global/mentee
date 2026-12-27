@@ -4,14 +4,12 @@ from io import BytesIO
 from api.core import create_response, logger
 from api.models import (
     AppointmentRequest,
-    Admin,
     MentorProfile,
     MenteeProfile,
     NewMentorApplication,
     MentorApplication,
     MenteeApplication,
     Hub,
-    DirectMessage,
     Guest,
     Support,
     Moderator,
@@ -19,6 +17,7 @@ from api.models import (
 )
 from flask import send_file, Blueprint, request
 from mongoengine.queryset.visitor import Q
+from api.utils.account_report import account_report_fields, admin_firebase_uids
 from api.utils.require_auth import admin_only
 from api.utils.constants import Account, EDUCATION_LEVEL
 
@@ -109,27 +108,25 @@ def download_accounts_info():
     account_type = int(data.get("account_type", 0))
     hub_user_id = data.get("hub_user_id")
 
-    # Optional CSV list of profile IDs. When set, only those rows are exported
-    # — this is how /account-data's client-side filters flow into the export.
+    # Omitted ids means all profiles. An explicit empty list means no matches.
     raw_ids = (data.get("ids") or "").strip()
     filter_ids = [s for s in raw_ids.split(",") if s]
 
     accounts = None
 
     try:
-        admins = Admin.objects()
-        admin_ids = [admin.firebase_uid for admin in admins]
+        admin_ids = admin_firebase_uids()
 
         partner_object = {}
 
         if account_type == Account.MENTOR:
             qs = MentorProfile.objects(firebase_uid__nin=admin_ids)
-            if filter_ids:
+            if "ids" in data:
                 qs = qs.filter(id__in=filter_ids)
             accounts = qs
         elif account_type == Account.MENTEE:
             qs = MenteeProfile.objects(firebase_uid__nin=admin_ids)
-            if filter_ids:
+            if "ids" in data:
                 qs = qs.filter(id__in=filter_ids)
             accounts = qs
             partner_data = PartnerProfile.objects(firebase_uid__nin=admin_ids)
@@ -602,42 +599,25 @@ def download_mentee_apps(apps, partner_object, stage_info):
     return generate_sheet("mentee_applications", accts, columns)
 
 
+def _account_report_columns(file_format):
+    if file_format == "csv":
+        return ["total_received_messages", "total_sent_messages", "Affiliated"]
+    return ["Total messages received", "Total messages sent", "Affiliated partner"]
+
+
 def download_mentor_accounts(accounts, file_format="xlsx", applicants=None):
     """Export completed mentor profiles, optionally augmented with mid-funnel
     applicants. Each applicant dict should have: name, email, stage_label,
     organization, days_since_submit, application_state.
     """
     accounts = list(accounts)
-    account_ids = [acct.id for acct in accounts]
-
-    # Count sent/received messages per account in one pass,
-    # only loading messages that involve these accounts.
-    sent_count = {}
-    received_count = {}
-    for msg in DirectMessage.objects.filter(
-        Q(sender_id__in=account_ids) | Q(recipient_id__in=account_ids)
-    ).only("sender_id", "recipient_id"):
-        sid, rid = str(msg.sender_id), str(msg.recipient_id)
-        sent_count[sid] = sent_count.get(sid, 0) + 1
-        received_count[rid] = received_count.get(rid, 0) + 1
-
-    all_partners = PartnerProfile.objects()
-    partners_by_assign_mentor = {}
-    for partner_account in all_partners:
-        if partner_account.assign_mentors:
-            for mentor_item in partner_account.assign_mentors:
-                partners_by_assign_mentor[str(mentor_item["id"])] = partner_account
-
+    report = account_report_fields(accounts, "assign_mentors")
     verified_emails = _verified_email_set("1")
 
     accts = []
 
     for acct in accounts:
-        acct_id = str(acct.id)
-        partner = ""
-        if acct_id in partners_by_assign_mentor:
-            partner = partners_by_assign_mentor[acct_id].organization
-
+        fields = report[str(acct.id)]
         educations = []
         for edu in acct.education:
             educations.append(
@@ -668,9 +648,9 @@ def download_mentor_accounts(accounts, file_format="xlsx", applicants=None):
                 "Yes" if acct.offers_group_appointments else "No",
                 "Yes" if acct.text_notifications else "No",
                 "Yes" if acct.email_notifications else "No",
-                received_count.get(acct_id, 0),
-                sent_count.get(acct_id, 0),
-                partner,
+                fields["total_received_messages"],
+                fields["total_sent_messages"],
+                fields["partner"],
                 _profile_stage_label(acct.email, verified_emails),
             ]
         )
@@ -693,9 +673,7 @@ def download_mentor_accounts(accounts, file_format="xlsx", applicants=None):
         "offers_group_appointments",
         "text_notifications",
         "email_notifications",
-        "total_received_messages",
-        "total_sent_messages",
-        "Affiliated",
+        *_account_report_columns(file_format),
         "effective stage",
         "days since submit",
         "application state",
@@ -934,36 +912,13 @@ def download_mentee_accounts(
     organization, days_since_submit, application_state.
     """
     accounts = list(accounts)
-    account_ids = [acct.id for acct in accounts]
-
-    # Count sent/received messages per account in one pass,
-    # only loading messages that involve these accounts.
-    sent_count = {}
-    received_count = {}
-    for msg in DirectMessage.objects.filter(
-        Q(sender_id__in=account_ids) | Q(recipient_id__in=account_ids)
-    ).only("sender_id", "recipient_id"):
-        sid, rid = str(msg.sender_id), str(msg.recipient_id)
-        sent_count[sid] = sent_count.get(sid, 0) + 1
-        received_count[rid] = received_count.get(rid, 0) + 1
-
-    all_partners = PartnerProfile.objects()
-    partners_by_assign_mentee = {}
-    for partner_account in all_partners:
-        if partner_account.assign_mentees:
-            for mentee_item in partner_account.assign_mentees:
-                partners_by_assign_mentee[str(mentee_item["id"])] = partner_account
-
+    report = account_report_fields(accounts, "assign_mentees")
     verified_emails = _verified_email_set("2")
 
     accts = []
 
     for acct in accounts:
-        acct_id = str(acct.id)
-        partner = ""
-        if acct_id in partners_by_assign_mentee:
-            partner = partners_by_assign_mentee[acct_id].organization
-
+        fields = report[str(acct.id)]
         educations = []
         for edu in acct.education:
             educations.append(
@@ -1009,9 +964,9 @@ def download_mentee_accounts(
                 int(acct.is_private) if acct.is_private != None else "N/A",
                 acct.video.url if acct.video else "None",
                 ",".join(acct.favorite_mentors_ids),
-                received_count.get(acct_id, 0),
-                sent_count.get(acct_id, 0),
-                partner,
+                fields["total_received_messages"],
+                fields["total_sent_messages"],
+                fields["partner"],
                 _profile_stage_label(acct.email, verified_emails),
             ]
         )
@@ -1035,9 +990,7 @@ def download_mentee_accounts(
         "private account",
         "video url",
         "favorite_mentor_ids",
-        "total_received_messages",
-        "total_sent_messages",
-        "Affiliated",
+        *_account_report_columns(file_format),
         "effective stage",
         "days since submit",
         "application state",

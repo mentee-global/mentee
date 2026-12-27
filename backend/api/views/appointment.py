@@ -3,13 +3,12 @@ from flask import Blueprint, request
 from api.models import (
     AppointmentRequest,
     Availability,
-    DirectMessage,
     MentorProfile,
     MenteeProfile,
-    PartnerProfile,
     Users,
 )
 from api.core import create_response, logger
+from api.utils.account_report import account_report_fields, admin_firebase_uids
 from api.utils.request_utils import (
     ApppointmentForm,
     is_invalid_form,
@@ -459,40 +458,20 @@ def delete_request(appointment_id):
 @appointment.route("/mentors", methods=["GET"])
 @admin_only
 def get_mentors_appointments():
-    mentors = MentorProfile.objects()
-    # appointments = AppointmentRequest.objects()
-    messages = DirectMessage.objects()
-
-    all_partners = PartnerProfile.objects()
-    partners_by_assign_mentor = {}
-    for partner_account in all_partners:
-        if partner_account.assign_mentors:
-            for mentor_item in partner_account.assign_mentors:
-                partners_by_assign_mentor[str(mentor_item["id"])] = partner_account
-
+    mentors = list(MentorProfile.objects(firebase_uid__nin=admin_firebase_uids()))
+    report = account_report_fields(mentors, "assign_mentors")
     verified_emails = _verified_emails_for_role("1")
 
     data = []
     for mentor in mentors:
-        sent_messages = [
-            message for message in messages if message.sender_id == mentor.id
-        ]
-        receive_messages = [
-            message for message in messages if message.recipient_id == mentor.id
-        ]
-        partner = ""
-        if str(mentor.id) in partners_by_assign_mentor:
-            partner = partners_by_assign_mentor[str(mentor.id)].organization
         stage_id, stage_label = _profile_stage(mentor.email, verified_emails)
         data.append(
             {
                 "name": mentor.name,
                 "email": mentor.email,
-                "partner": partner,
                 "id": str(mentor.id),
                 "image": mentor.image,
-                "total_sent_messages": len(sent_messages),
-                "total_received_messages": len(receive_messages),
+                **report[str(mentor.id)],
                 "paused_flag": mentor.paused_flag,
                 "appointmentsAvailable": (
                     "Yes"
@@ -517,28 +496,12 @@ def get_mentors_appointments():
 @appointment.route("/mentees", methods=["GET"])
 @admin_only
 def get_mentees_appointments():
-    mentees = MenteeProfile.objects()
-    messages = DirectMessage.objects()
-    all_partners = PartnerProfile.objects()
-    partners_by_assign_mentee = {}
-    for partner_account in all_partners:
-        if partner_account.assign_mentees:
-            for mentee_item in partner_account.assign_mentees:
-                partners_by_assign_mentee[str(mentee_item["id"])] = partner_account
-
+    mentees = list(MenteeProfile.objects(firebase_uid__nin=admin_firebase_uids()))
+    report = account_report_fields(mentees, "assign_mentees")
     verified_emails = _verified_emails_for_role("2")
 
     data = []
     for mentee in mentees:
-        sent_messages = [
-            message for message in messages if message.sender_id == mentee.id
-        ]
-        receive_messages = [
-            message for message in messages if message.recipient_id == mentee.id
-        ]
-        partner = ""
-        if str(mentee.id) in partners_by_assign_mentee:
-            partner = partners_by_assign_mentee[str(mentee.id)].organization
         stage_id, stage_label = _profile_stage(mentee.email, verified_emails)
         mentee = mentee.to_mongo()
         mentee["id"] = str(mentee.pop("_id", None))
@@ -546,9 +509,7 @@ def get_mentees_appointments():
         data.append(
             {
                 **mentee,
-                "total_sent_messages": len(sent_messages),
-                "total_received_messages": len(receive_messages),
-                "partner": partner,
+                **report[mentee["id"]],
                 "effective_stage": stage_id,
                 "effective_stage_label": stage_label,
             }

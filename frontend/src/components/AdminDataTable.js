@@ -744,9 +744,12 @@ function AdminDataTable({
             {!isGuest && !isSupport && !isModerator && (
               <>
                 <Column
-                  title="Affiliated"
+                  title="Affiliated partner"
                   dataIndex="partner"
                   key="partner"
+                  sorter={(a, b) =>
+                    (a.partner || "").localeCompare(b.partner || "")
+                  }
                   align="center"
                 />
                 <Column
@@ -779,12 +782,18 @@ function AdminDataTable({
                   title="Total messages sent"
                   dataIndex="total_sent_messages"
                   key="total_sent_messages"
+                  sorter={(a, b) =>
+                    a.total_sent_messages - b.total_sent_messages
+                  }
                   align="center"
                 />
                 <Column
                   title="Total messages received"
                   dataIndex="total_received_messages"
                   key="total_received_messages"
+                  sorter={(a, b) =>
+                    a.total_received_messages - b.total_received_messages
+                  }
                   align="center"
                 />
               </>

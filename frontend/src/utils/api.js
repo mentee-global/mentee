@@ -1016,7 +1016,7 @@ export const downloadBlob = (response, filename) => {
 export const downloadMentorsData = async ({ ids } = {}) => {
   const requestExtension = "/download/accounts/all";
   const params = { account_type: ACCOUNT_TYPE.MENTOR };
-  if (ids && ids.length > 0) params.ids = ids.join(",");
+  if (ids) params.ids = ids.join(",");
   let response = await authGet(requestExtension, {
     responseType: "blob",
     params,
@@ -1078,7 +1078,7 @@ export const downloadMenteeApps = async (
 export const downloadMenteesData = async ({ ids } = {}) => {
   const requestExtension = "/download/accounts/all";
   const params = { account_type: ACCOUNT_TYPE.MENTEE };
-  if (ids && ids.length > 0) params.ids = ids.join(",");
+  if (ids) params.ids = ids.join(",");
   let response = await authGet(requestExtension, {
     responseType: "blob",
     params,

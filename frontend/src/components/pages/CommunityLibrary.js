@@ -9,6 +9,7 @@ import {
   getCommunityLibraries,
   fetchPartners,
 } from "utils/api";
+import i18n from "utils/i18n";
 import { I18N_LANGUAGES, ACCOUNT_TYPE } from "utils/consts";
 import {
   Table,
@@ -169,8 +170,11 @@ const CommunityLibrary = () => {
     message.success("Copied");
   };
 
-  const handleTrainingDownload = async (record, lang) => {
-    let response = await getLibraryFile(record.id, lang);
+  const handleTrainingDownload = async (record) => {
+    const lang = record.translations?.[i18n.language]
+      ? i18n.language
+      : I18N_LANGUAGES[0].value;
+    const response = await getLibraryFile(record.id, lang);
     if (!response) {
       notification.error({
         message: "ERROR",
@@ -195,20 +199,6 @@ const CommunityLibrary = () => {
         description: `Couldn't delete library`,
       });
     }
-  };
-
-  // eslint-disable-next-line no-unused-vars
-  const getAvailableLangs = (record) => {
-    if (!record?.translations) return [I18N_LANGUAGES[0]];
-    let items = I18N_LANGUAGES.filter((lang) => {
-      return (
-        Object.keys(record?.translations).includes(lang.value) &&
-        record?.translations[lang.value] !== null
-      );
-    });
-    // Appends English by default
-    items.unshift(I18N_LANGUAGES[0]);
-    return items;
   };
 
   useMemo(() => {
@@ -310,7 +300,10 @@ const CommunityLibrary = () => {
             {/* eslint-disable-next-line jsx-a11y/anchor-is-valid */}
             <a
               href="#"
-              onClick={(lang) => handleTrainingDownload(record, lang)}
+              onClick={(event) => {
+                event.preventDefault();
+                handleTrainingDownload(record);
+              }}
             >
               {record.file_name}
             </a>

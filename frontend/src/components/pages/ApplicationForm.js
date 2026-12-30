@@ -1,14 +1,13 @@
 import React, { useState } from "react";
 import "../../components/css/Apply.scss";
-import { Button, Result, Space, Typography, message, theme } from "antd";
-import { withRouter, Link } from "react-router-dom";
+import { Button, Result, Typography, message, theme } from "antd";
+import { withRouter } from "react-router-dom";
 import { useTranslation, Trans } from "react-i18next";
 import { ACCOUNT_TYPE } from "utils/consts";
 import MentorApplication from "./MentorApplication";
 import MenteeApplication from "./MenteeApplication";
 import { css } from "@emotion/css";
-import { ArrowLeftOutlined } from "@ant-design/icons";
-import LanguageDropdown from "components/LanguageDropdown";
+import OnboardingHeader from "./OnboardingHeader";
 
 const { Title } = Typography;
 
@@ -103,7 +102,6 @@ const ApplicationForm = ({ location, history }) => {
       {contextHolder}
       <div
         className={css`
-          min-width: 400px;
           width: 70%;
           background: #fff;
           border-radius: 2em;
@@ -123,21 +121,7 @@ const ApplicationForm = ({ location, history }) => {
           }
         `}
       >
-        <div
-          className={css`
-            display: flex;
-            justify-content: space-between;
-            flex-direction: row;
-          `}
-        >
-          <Link to={"/"} id="back">
-            <Space>
-              <ArrowLeftOutlined />
-              {t("common.back")}
-            </Space>
-          </Link>
-          <LanguageDropdown size="large" />
-        </div>
+        <OnboardingHeader />
         <Typography>
           <Title
             id="welcome"

@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from "react";
 import { css } from "@emotion/css";
-import { Alert, Button, Result, Space, Typography, message } from "antd";
-import { Link, withRouter, useParams } from "react-router-dom";
-import { ArrowLeftOutlined } from "@ant-design/icons";
+import { Alert, Button, Result, Typography, message } from "antd";
+import { withRouter, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import LanguageDropdown from "components/LanguageDropdown";
+import OnboardingHeader from "./OnboardingHeader";
 import { ACCOUNT_TYPE, NEW_APPLICATION_STATUS } from "utils/consts";
 import MentorProfileForm from "./MentorProfileForm";
 import MenteeProfileForm from "./MenteeProfileForm";
@@ -248,29 +247,7 @@ function BuildProfile({ location, history, hub_user }) {
           }
         `}
       >
-        <div
-          className={css`
-            width: 100%;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-direction: row;
-            margin-bottom: 1em;
-
-            @media (max-width: 575px) {
-              flex-wrap: wrap;
-              gap: 0.5em;
-            }
-          `}
-        >
-          <Link to={"/"} id="back">
-            <Space>
-              <ArrowLeftOutlined />
-              {t("common.back")}
-            </Space>
-          </Link>
-          <LanguageDropdown size="large" />
-        </div>
+        <OnboardingHeader hub={hub_user} />
         <Typography.Title
           level={2}
           style={{ textAlign: "center", width: "100%" }}

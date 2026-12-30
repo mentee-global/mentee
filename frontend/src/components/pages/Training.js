@@ -1,12 +1,11 @@
 import TrainingList from "components/TrainingList";
-import { withRouter, Link } from "react-router-dom";
+import { withRouter } from "react-router-dom";
 import React, { useState, useEffect } from "react";
 import { css } from "@emotion/css";
-import { Button, Space, Typography, message } from "antd";
+import { Button, Typography, message } from "antd";
 import { useTranslation } from "react-i18next";
 import { changeStateBuildProfile, getApplicationStatus } from "utils/api";
-import LanguageDropdown from "components/LanguageDropdown";
-import { ArrowLeftOutlined } from "@ant-design/icons";
+import OnboardingHeader from "./OnboardingHeader";
 import { NEW_APPLICATION_STATUS } from "utils/consts";
 import useQuery from "utils/hooks/useQuery";
 
@@ -130,7 +129,6 @@ function Training({ location, history }) {
       {contextHolder}
       <div
         className={css`
-          min-width: 400px;
           width: 70%;
           background: #fff;
           border-radius: 2em;
@@ -150,21 +148,7 @@ function Training({ location, history }) {
           }
         `}
       >
-        <div
-          className={css`
-            display: flex;
-            justify-content: space-between;
-            flex-direction: row;
-          `}
-        >
-          <Link to={"/"} id="back">
-            <Space>
-              <ArrowLeftOutlined />
-              {t("common.back")}
-            </Space>
-          </Link>
-          <LanguageDropdown size="large" />
-        </div>
+        <OnboardingHeader />
         <Typography.Title level={2}>{t("apply.training")}</Typography.Title>
         <TrainingList
           role={role}

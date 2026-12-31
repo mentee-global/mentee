@@ -866,7 +866,7 @@ def resend_verification(role, email):
     try:
         firebase_admin_auth.get_user_by_email(email)
         settings = firebase_admin_auth.ActionCodeSettings(
-            url=_verify_email_continue_url(),
+            url=_verify_email_continue_url(email),
             handle_code_in_app=True,
         )
         link = firebase_admin_auth.generate_email_verification_link(

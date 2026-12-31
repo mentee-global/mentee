@@ -261,6 +261,9 @@ function App() {
                       <PublicRoute path={hub_url + "/invite/:inviteKey"}>
                         <BuildProfile hub_user={allHubData[hub_url]} />
                       </PublicRoute>
+                      <PublicRoute path={hub_url + "/verify"}>
+                        <Verify />
+                      </PublicRoute>
                     </React.Fragment>
                   );
                 })}

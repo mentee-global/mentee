@@ -78,6 +78,7 @@ function HomeLayout({ children, ignoreHomeLayout, allHubData, location }) {
   if (
     ignoreHomeLayout ||
     ignoreLayoutPaths.includes(location.pathname) ||
+    location.pathname.replace(/\/+$/, "").endsWith("/verify") ||
     checkFlagInviteLink ||
     location.pathname.includes("/announcement/") ||
     location.pathname.startsWith("/oauth/")

@@ -22,14 +22,14 @@ from api.utils.constants import (
 )
 from api.utils.request_utils import send_email, get_profile_model
 from api.utils.firebase import client as firebase_client
+from api.utils.hub_links import partner_hub_url, verification_continue_url
 from api.utils.web_session import install_session_for_user
 
 auth = Blueprint("auth", __name__)  # initialize blueprint
 
 
-def _verify_email_continue_url() -> str:
-    base = os.environ.get("FRONTEND_URL", "http://localhost:3000").rstrip("/")
-    return f"{base}/verify"
+def _verify_email_continue_url(email=None) -> str:
+    return verification_continue_url(partner_hub_url(email))
 
 
 @auth.route("/verifyEmail", methods=["POST"])
@@ -46,7 +46,7 @@ def verify_email():
         # page (?mode=verifyEmail&oobCode=...) instead of Firebase's hosted
         # handler. The frontend completes verification via applyActionCode.
         action_code_settings = firebase_admin_auth.ActionCodeSettings(
-            url=_verify_email_continue_url(),
+            url=_verify_email_continue_url(email),
             handle_code_in_app=True,
         )
         verification_link = firebase_admin_auth.generate_email_verification_link(

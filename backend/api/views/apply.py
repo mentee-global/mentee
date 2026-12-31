@@ -33,6 +33,7 @@ from api.utils.constants import (
     N50_ID_DEV,
     N50_ID_PROD,
 )
+from api.utils.hub_links import partner_hub_url, profile_completed_url
 from api.utils.request_utils import (
     send_email,
     is_invalid_form,
@@ -772,6 +773,7 @@ def edit_application(id, role):
             recipient=mentor_email,
             template_id=PROFILE_COMPLETED,
             data={
+                "link": profile_completed_url(partner_hub_url(mentor_email)),
                 preferred_language: True,
                 "subject": TRANSLATIONS[preferred_language]["profile_complete"],
             },

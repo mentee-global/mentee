@@ -12,12 +12,20 @@ import "../css/Home.scss";
 import "../css/Login.scss";
 import "../css/Register.scss";
 
+function hubHomeFromPath(pathname) {
+  const path = (pathname || "").replace(/\/+$/, "");
+  const match = path.match(/^\/([^/]+)\/verify$/);
+  if (!match || match[1] === "n50") return null;
+  return `/${match[1]}`;
+}
+
 function Verify({ location, history }) {
   const { t } = useTranslation();
   const [messageApi, contextHolder] = message.useMessage();
   const [resending, setResending] = useState(false);
 
   const email = location.state?.email;
+  const hubHome = hubHomeFromPath(location.pathname);
 
   const handleResend = async () => {
     if (!email) {
@@ -67,7 +75,7 @@ function Verify({ location, history }) {
             margin-bottom: 0.5em;
           `}
         >
-          <Link to="/">
+          <Link to={hubHome || "/"}>
             <Typography.Text
               className={css`
                 display: inline-flex;
@@ -140,7 +148,7 @@ function Verify({ location, history }) {
           <Button
             type="primary"
             size="large"
-            onClick={() => history.push("/login")}
+            onClick={() => history.push(hubHome || "/login")}
             className={css`
               min-width: 200px;
               border-radius: 999px;

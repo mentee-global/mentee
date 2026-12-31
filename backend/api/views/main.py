@@ -37,6 +37,7 @@ from api.models import (
     Countries,
 )
 from api.utils.constants import PROFILE_COMPLETED, TRANSLATIONS, ALERT_TO_ADMINS
+from api.utils.hub_links import hub_url_from_profile, profile_completed_url
 from api.utils.request_utils import send_email
 from api.utils.delivery import email_delivery_enabled
 from api.core import create_response, logger
@@ -133,6 +134,7 @@ def _send_profile_complete_email(email, profile):
     return send_email(
         recipient=email,
         data={
+            "link": profile_completed_url(hub_url_from_profile(profile)),
             preferred_language: True,
             "subject": TRANSLATIONS[preferred_language]["profile_complete"],
         },
